@@ -381,7 +381,7 @@ async function call(action,data){
   let j;
   try{j=await raw(Object.assign({action,pass:p},data||{}))}catch(e){throw new Error('Could not reach the script. Check your connection and try again.')}
   if(j.error==='passcode'){try{localStorage.removeItem('ms-pass')}catch(e){}throw new Error('The passcode was not accepted. Try again to re-enter it.')}
-  if(j.error)throw new Error(j.error);
+  if(j.error){const er=new Error(j.error);er.why=j.why||'';throw er}
   return j;
 }
 function askPass(){return new Promise(done=>{
@@ -603,7 +603,7 @@ function drawThread(c){
   const b=p.querySelector('.acts .ask-b');if(b){b.classList.toggle('on',thOpen.has(c.id));b.setAttribute('aria-pressed',String(thOpen.has(c.id)));const s=b.querySelector('span'),k=(threads[c.id]||[]).length;if(s)s.textContent=k?String(k):'Ask'}
 }
 function redraw(c){drawDeck(c);drawThread(c)}
-const postText=c=>['Source: '+(c.src||'')+' ('+(c.dom||'')+')','Title: '+(c.link||''),'Link: '+(c.url||''),'Post: '+(c.hook||'')+'\n'+(c.body||''),c.facts?'Source notes: '+c.facts:'',c.deep?'Explanation shown to him:\n'+c.deep:'',c.tech?'Technical explanation shown to him:\n'+c.tech:''].concat((deck[c.id]||[]).filter(k=>k.kind==='transcript').map(k=>'Explanation from the video itself (via Gemini watching it):\n'+k.text)).filter(Boolean).join('\n').slice(0,9000);
+const postText=c=>['Source: '+(c.src||'')+' ('+(c.dom||'')+')','Title: '+(c.link||''),'Link: '+(c.url||''),'Post: '+(c.hook||'')+'\n'+(c.body||''),c.facts?'Source notes: '+c.facts:'',c.deep?'Explanation shown to him:\n'+c.deep:'',c.tech?'Technical explanation shown to him:\n'+c.tech:''].concat((deck[c.id]||[]).filter(k=>k.kind==='transcript').map(k=>'Explanation from the video transcript:\n'+k.text)).filter(Boolean).join('\n').slice(0,9000);
 async function askNow(c,q){
   asking[c.id]=q;thOpen.add(c.id);mark(c,{explain:true},true);
   queue.push({card:c.id,action:'question',value:q.slice(0,300),topic:c.topic||'',kind:c.kind||'',src:c.src||'',hook:(c.hook||'').slice(0,200),at:Date.now()});
@@ -644,8 +644,7 @@ function gemText(j){
   return t.trim();
 }
 async function geminiRundown(url,status){
-  let key=getGem();
-  if(!key){if(!await askGem())throw new Error('No Gemini key entered yet.');key=getGem()}
+  const key=getGem();if(!key)throw new Error('No Gemini key is saved on this device.');
   const prompt='Watch this video and write a detailed, timestamped rundown for someone who will not watch it. Every 30 to 60 seconds, write a line that starts with the timestamp as [m:ss] and says what is said and shown at that point: the claims, names, numbers, methods and examples. Paraphrase, quoting only a few words at a time. End with a line that starts "Sources named:" listing the papers, people and companies it cites.';
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
   let last='';
@@ -673,10 +672,13 @@ async function getTranscript(c){
   const step=msg=>{deckBusy[c.id]={title:'From the transcript',msg};drawDeck(c)};
   deckPos[c.id]=deckOf(c).length;slideDir[c.id]='r';step('Checking for a saved transcript');
   try{
-    let r=null;
-    try{r=await call('transcript',{card:c.id,url:c.url,post:postText(c)})}catch(e){if(!/Paste the transcript first/i.test(e.message))throw e}
+    let r=null,why='';
+    step('Pulling the captions and writing the card. Up to a minute');
+    try{r=await call('transcript',{card:c.id,url:c.url,post:postText(c)})}catch(e){if(!/Paste the transcript first/i.test(e.message))throw e;why=e.why||'nokey'}
     if(!r){
-      step('Gemini is watching the video. Long videos can take a minute or two');
+      /* Captions come from Supadata through the script. Gemini is only a fallback, and only if a Gemini key is already saved on this device. */
+      if(!getGem())throw new Error({nokey:'The transcript service is not set up yet. Add the Supadata key to the script.',badkey:'Supadata did not accept the key saved in the script.',limit:"This month's free Supadata transcripts are used up.",nocaptions:'This video has no captions, so it cannot be explained from a transcript.',failed:'The transcript service had a problem. Try again in a minute.'}[why]||'No transcript came back for this video.');
+      step('No captions came back, so Gemini is watching the video. Long videos can take a minute or two');
       const rundown=await geminiRundown(c.url,step);
       step('Opus 5.5 is writing the card from it');
       r=await call('transcript',{card:c.id,url:c.url,post:postText(c),transcript:rundown});
