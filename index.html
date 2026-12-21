@@ -182,6 +182,13 @@ header{position:sticky;top:0;z-index:5;background:rgba(0,0,0,.65);backdrop-filte
 .tog.on{background:var(--white);color:var(--ink);border-color:var(--white)}
 .trow{display:flex;gap:8px;flex-wrap:wrap}
 .xpand{margin-top:4px}
+.moments{margin-top:10px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.moments b{display:block;padding:8px 12px;border-bottom:1px solid var(--line)}
+.moments button{display:block;width:100%;text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);line-height:20px}
+.moments button:last-child{border-bottom:0}
+.moments button:hover{background:rgba(29,155,240,.08)}
+.moments .ts{color:var(--accent);font-weight:700;font-variant-numeric:tabular-nums}
+.tog:disabled{opacity:.5;cursor:default}
 .busy{display:flex;align-items:center;gap:8px;color:var(--mute);margin-top:4px}
 .follow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .follow button{padding:6px 12px;border-radius:16px;border:1px solid rgba(29,155,240,.6);color:var(--accent);font-size:14px;line-height:18px;text-align:left}
@@ -270,8 +277,8 @@ const I={
 const W={like:.5,save:20,open:11,explain:10,dwell:.5,skip:-.5,hide:0};
 const PRIOR={like:.15,save:.05,open:.15,explain:.1,dwell:.4,skip:.3,hide:.02};
 const ACTS=Object.keys(W),SYNC=['like','save','open','explain','dwell','skip','hide'],PIN_MS=864e5,KEEP_MS=14*864e5;
-let base=[],extra=[],cards=[],marks={},threads={},queue=[],pend=[],order=[],orderKey='',view='home',mode='foryou',topic='all',query='',loaded=false,marksLoaded=false,failed='';
-const thOpen=new Set(),techOn=new Set(),xOpen=new Set(),filling=new Set(),asking={},menuOpen={id:null},vis=new Map(),playing=new Set();let saveTimer=0,flushTimer=0;
+let base=[],extra=[],cards=[],marks={},threads={},trans={},queue=[],pend=[],order=[],orderKey='',view='home',mode='foryou',topic='all',query='',loaded=false,marksLoaded=false,failed='';
+const thOpen=new Set(),techOn=new Set(),xOpen=new Set(),trOn=new Set(),filling=new Set(),asking={},trBusy={},startAt={},menuOpen={id:null},vis=new Map(),playing=new Set();let saveTimer=0,flushTimer=0;
 const ytId=u=>{const m=/^https:\/\/(?:www\.|m\.)?youtube\.com\/watch\?v=([\w-]{6,})/.exec(u)||/^https:\/\/youtu\.be\/([\w-]{6,})/.exec(u);return m?m[1]:null};
 const xId=u=>{const m=/^https:\/\/(?:x|twitter)\.com\/[^/]+\/status\/(\d+)/.exec(u);return m?m[1]:null};
 let xReady=null;const loadX=()=>xReady||(xReady=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://platform.twitter.com/widgets.js';s.onload=()=>window.twttr&&twttr.ready?twttr.ready(ok):no();s.onerror=no;document.head.append(s)}));
@@ -384,7 +391,7 @@ function post(c){
     if(y||(x&&c.kind==='video')){
       const box=el('div','card player');
       const start=()=>{playing.add(c.id);mark(c,{open:true},true);
-        if(y){const f=document.createElement('iframe');f.src='https://www.youtube-nocookie.com/embed/'+y+'?autoplay=1&playsinline=1&rel=0';f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';f.title=c.link||'Video';box.firstChild.replaceWith(f)}
+        if(y){const f=document.createElement('iframe');f.src='https://www.youtube-nocookie.com/embed/'+y+'?autoplay=1&playsinline=1&rel=0'+(startAt[c.id]?'&start='+startAt[c.id]:'');f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';f.title=c.link||'Video';box.firstChild.replaceWith(f)}
         else{const h=el('div','xbox');box.firstChild.replaceWith(h);loadX().then(()=>twttr.widgets.createTweet(x,h,{theme:'dark',dnt:true,conversation:'none',align:'center'})).then(t=>{if(!t)throw 0}).catch(()=>{const a=el('a','cap','This post would not load here. Tap to open it on X.');a.href=url;a.target='_blank';a.rel='noopener';h.replaceWith(a)})}};
       const st=el('button','stage');st.type='button';st.setAttribute('aria-label','Play video');if(y)st.style.backgroundImage='url(https://i.ytimg.com/vi/'+y+'/hqdefault.jpg)';
       const pl=el('div','play');pl.innerHTML=I.play;st.append(pl);st.onclick=e=>{e.stopPropagation();start()};
@@ -428,10 +435,16 @@ function aRow(c,h,i){
 }
 function thread(c){
   const box=el('div','replies');box.onclick=e=>e.stopPropagation();
-  const on=techOn.has(c.id)&&!!c.tech,ex=el('div','reply'),exm=el('div');
-  ex.append(ava('MS','ms'));exm.append(head('Morning Signal',on?'Explained, technical':'Explained'));
-  if(c.deep){exm.append(rich(on?c.tech:c.deep));const row=el('div','trow');
-    if(c.tech){const b=el('button','tog',on?'Back to simple':'More technical');b.onclick=()=>{on?techOn.delete(c.id):techOn.add(c.id);redraw(c)};row.append(b)}
+  const T=trans[c.id],useT=!!T&&trOn.has(c.id),D=useT?T.deep:c.deep,TC=useT?T.tech:c.tech;
+  const on=techOn.has(c.id)&&!!TC,ex=el('div','reply'),exm=el('div');
+  ex.append(ava('MS','ms'));exm.append(head('Morning Signal',(useT?'From the transcript':'Explained')+(on?', technical':'')));
+  if(D){exm.append(rich(on?TC:D));
+    if(useT&&T.moments&&T.moments.length){const km=el('div','moments');km.append(el('b','','Key moments'));T.moments.forEach(mo=>{const b=el('button','');b.append(el('span','ts',mo.t),document.createTextNode(' '+mo.text));b.onclick=()=>playAt(c,mo.s);km.append(b)});exm.append(km)}
+    if(trBusy[c.id])exm.append(busy(trBusy[c.id]));
+    if(c.trErr&&!trBusy[c.id])exm.append(el('div','rt err','The transcript did not come through. '+c.trErr));
+    const row=el('div','trow');
+    if(ytId(c.url||'')){const tb=el('button','tog'+(useT?' on':''),T?(useT?'Original':'From transcript'):'Transcript');tb.disabled=!!trBusy[c.id];tb.onclick=()=>{if(T){useT?trOn.delete(c.id):trOn.add(c.id);redraw(c)}else getTranscript(c)};row.append(tb)}
+    if(TC){const b=el('button','tog',on?'Back to simple':'More technical');b.onclick=()=>{on?techOn.delete(c.id):techOn.add(c.id);redraw(c)};row.append(b)}
     const xb=el('button','tog'+(xOpen.has(c.id)?' on':''),'Expand');xb.setAttribute('aria-expanded',String(xOpen.has(c.id)));
     xb.onclick=()=>{xOpen.has(c.id)?xOpen.delete(c.id):xOpen.add(c.id);redraw(c);const i=document.getElementById('xp-'+c.id);if(i)i.focus({preventScroll:true})};
     row.append(xb);exm.append(row);if(xOpen.has(c.id))exm.append(expandBox(c))}
@@ -449,6 +462,63 @@ function thread(c){
   f.append(inp,go);box.append(f);
   return box;
 }
+
+/* ---------- Transcript: Gemini watches the video (Google's official YouTube-link feature), Opus 5.5 writes Explain from it ---------- */
+const GEM_MODEL='gemini-3.8-flash';
+const getGem=()=>{try{return localStorage.getItem('ms-gemini')||''}catch(e){return ''}};
+function askGem(){return new Promise(done=>{
+  const s=el('div','sheet'),f=el('form'),inp=el('input'),err=el('div','err'),row=el('div','row2'),no=el('button','ghost','Cancel'),go=el('button','pill','Save');
+  f.append(el('h3','','Paste your Gemini API key'),el('p','','From aistudio.google.com/apikey. It stays on this device and is only sent to Google.'));
+  inp.type='password';inp.autocomplete='off';inp.placeholder='Gemini API key';inp.setAttribute('aria-label','Gemini API key');no.type='button';go.type='submit';
+  row.append(no,go);f.append(inp,err,row);s.append(f);document.body.append(s);setTimeout(()=>inp.focus(),60);
+  const end=v=>{s.remove();done(v)};
+  no.onclick=()=>end(false);s.onclick=e=>{if(e.target===s)end(false)};
+  f.onsubmit=e=>{e.preventDefault();const v=inp.value.trim();if(!v){err.textContent='Paste the key first.';return}try{localStorage.setItem('ms-gemini',v)}catch(x){}end(true)};
+})}
+function gemText(j){
+  let t='';const walk=o=>{if(!o)return;if(Array.isArray(o)){o.forEach(walk);return}if(typeof o==='object'){if(typeof o.text==='string'&&(!o.type||o.type==='text'))t+=o.text;if(o.content)walk(o.content);if(o.parts)walk(o.parts)}};
+  if(j&&typeof j.output_text==='string')return j.output_text.trim();
+  walk(j&&(j.outputs||j.output));if(!t&&j&&j.candidates)walk(j.candidates.map(x=>x.content));
+  return t.trim();
+}
+async function geminiRundown(url){
+  let key=getGem();
+  if(!key){if(!await askGem())throw new Error('No Gemini key entered yet.');key=getGem()}
+  const prompt='Watch this video and write a detailed, timestamped rundown for someone who will not watch it. Every 30 to 60 seconds, write a line that starts with the timestamp as [m:ss] and says what is said and shown at that point: the claims, names, numbers, methods and examples. Paraphrase, quoting only a few words at a time. End with a line that starts "Sources named:" listing the papers, people and companies it cites.';
+  let r;
+  try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/interactions',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({model:GEM_MODEL,input:[{type:'text',text:prompt},{type:'video',uri:url}]})})}
+  catch(e){throw new Error('Could not reach Gemini. Check your connection.')}
+  let j={};try{j=await r.json()}catch(e){}
+  if(!r.ok){const msg=(j.error&&j.error.message)||('Gemini error '+r.status);if(r.status===400&&/key/i.test(msg)||r.status===401||r.status===403){try{localStorage.removeItem('ms-gemini')}catch(e){}throw new Error('Gemini did not accept the key. Try again to paste it again.')}throw new Error(msg)}
+  const t=gemText(j);if(!t)throw new Error('Gemini sent back no text for this video.');
+  return t;
+}
+async function getTranscript(c){
+  if(trBusy[c.id])return;delete c.trErr;thOpen.add(c.id);
+  const done=r=>{trans[c.id]={deep:r.deep||'',tech:r.tech||'',moments:r.moments||[],at:Date.now()};store('ms-trans',trans);trOn.add(c.id)};
+  try{
+    trBusy[c.id]='Checking for a saved transcript';redraw(c);
+    let r=null;
+    try{r=await call('transcript',{card:c.id,url:c.url,post:postText(c)})}catch(e){if(!/Paste the transcript first/i.test(e.message))throw e}
+    if(!r){
+      trBusy[c.id]='Gemini is watching the video. Long videos can take a minute or two';redraw(c);
+      const rundown=await geminiRundown(c.url);
+      trBusy[c.id]='Opus 5.5 is writing the explanation from it';redraw(c);
+      r=await call('transcript',{card:c.id,url:c.url,post:postText(c),transcript:rundown});
+    }
+    done(r);mark(c,{explain:true},true);
+  }catch(e){c.trErr=e.message}
+  delete trBusy[c.id];redraw(c);
+}
+function playAt(c,sec){
+  const y=ytId(c.url||'');if(!y)return;const p=document.querySelector(sel(c.id));if(!p)return;
+  startAt[c.id]=Math.max(0,sec|0);playing.add(c.id);mark(c,{open:true},true);
+  const src='https://www.youtube-nocookie.com/embed/'+y+'?autoplay=1&playsinline=1&rel=0&start='+startAt[c.id];
+  let f=p.querySelector('.card.player iframe');
+  if(f)f.src=src;else{const st=p.querySelector('.card.player .stage');if(!st)return;f=document.createElement('iframe');f.src=src;f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';f.title=c.link||'Video';st.replaceWith(f)}
+  f.scrollIntoView({block:'center',behavior:'smooth'});
+}
+
 /* Expand: steer the explanation your way. Quick picks, or type what to expand on. The answer lands in the thread. */
 const XP=['Go deeper','Simpler','Step by step','With an example','Compare to what came before'];
 function expandBox(c){
@@ -473,7 +543,7 @@ function redraw(c){
   p.querySelectorAll('.acts .exp').forEach(b=>{b.classList.toggle('on',thOpen.has(c.id));b.setAttribute('aria-pressed',String(thOpen.has(c.id)))});
   const s=p.querySelector('.acts .ask-b span');if(s)s.textContent=k?String(k):'Ask';
 }
-const postText=c=>['Source: '+(c.src||'')+' ('+(c.dom||'')+')','Title: '+(c.link||''),'Link: '+(c.url||''),'Post: '+(c.hook||'')+'\n'+(c.body||''),c.facts?'Source notes: '+c.facts:'',c.deep?'Explanation shown to him:\n'+c.deep:'',c.tech?'Technical explanation shown to him:\n'+c.tech:''].filter(Boolean).join('\n').slice(0,9000);
+const postText=c=>['Source: '+(c.src||'')+' ('+(c.dom||'')+')','Title: '+(c.link||''),'Link: '+(c.url||''),'Post: '+(c.hook||'')+'\n'+(c.body||''),c.facts?'Source notes: '+c.facts:'',c.deep?'Explanation shown to him:\n'+c.deep:'',c.tech?'Technical explanation shown to him:\n'+c.tech:'',trans[c.id]?'Explanation from the video itself (via its transcript):\n'+trans[c.id].deep+'\n'+trans[c.id].tech:''].filter(Boolean).join('\n').slice(0,9000);
 async function askNow(c,q,send){
   asking[c.id]=q;thOpen.add(c.id);mark(c,{explain:true},true);
   queue.push({card:c.id,action:'question',value:q.slice(0,300),topic:c.topic||'',kind:c.kind||'',src:c.src||'',hook:(c.hook||'').slice(0,200),at:Date.now()});
@@ -623,7 +693,7 @@ addEventListener('pagehide',()=>{const now=performance.now();vis.forEach((t,id)=
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')beacon();else flush()});
 navs();chips();
 (async()=>{
-  marks=load('ms-marks',{})||{};threads=load('ms-threads',{})||{};queue=load('ms-queue',[])||[];
+  marks=load('ms-marks',{})||{};threads=load('ms-threads',{})||{};trans=load('ms-trans',{})||{};queue=load('ms-queue',[])||[];
   extra=(load('ms-extra',[])||[]).filter(c=>c&&c.id&&Date.now()-(c.lookAt||0)<KEEP_MS);
   marksLoaded=true;
   try{
