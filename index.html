@@ -327,7 +327,7 @@ function askPass(){return new Promise(done=>{
   no.onclick=()=>end(false);s.onclick=e=>{if(e.target===s)end(false)};
   f.onsubmit=async e=>{e.preventDefault();const v=inp.value;if(!v)return;go.disabled=true;err.textContent='Checking';
     try{const j=await raw({action:'check',pass:v});
-      if(j.ok){try{localStorage.setItem('ms-pass',v)}catch(x){}end(true);flush();loadExtra()}
+      if(j.ok){try{localStorage.setItem('ms-pass',v)}catch(x){}end(true);flush();loadExtra();pullState()}
       else{err.textContent=j.error==='passcode'?'That passcode did not match.':(j.error||'Could not check it.');go.disabled=false}}
     catch(x){err.textContent='Could not reach the script. Check your connection.';go.disabled=false}};
 })}
@@ -447,7 +447,7 @@ function blurbOf(c){
   const parts=d.split(/\n\s*\n/),get=l=>{const p=parts.find(x=>x.trim().toLowerCase().startsWith(l));return p?p.trim().replace(LAB,''):''};
   return [get('simple version'),get('why people care')].filter(Boolean).join(' ')||d;
 }
-const deckOf=c=>{const first={kind:'explain',title:'Explained',text:blurbOf(c)},full=LABG.test(String(c.deep||''))?[{kind:'full',title:'In more detail',text:c.deep,tech:c.tech||''}]:[];return [first].concat(full,deck[c.id]||[])};
+const deckOf=c=>{const first={kind:'explain',title:'Explained',text:blurbOf(c)},full=LABG.test(String(c.deep||''))?[{kind:'full',title:'In more detail',text:c.deep,tech:c.tech||'',moments:Array.isArray(c.moments)?c.moments:[]}]:[];return [first].concat(full,deck[c.id]||[])};
 function go(c,d){
   const n=deckOf(c).length+(deckBusy[c.id]?1:0),cur=deckPos[c.id]||0,p=Math.max(0,Math.min(n-1,cur+d));
   if(p===cur)return;slideDir[c.id]=d>0?'r':'l';deckPos[c.id]=p;drawDeck(c);
@@ -473,7 +473,7 @@ function deckBox(c){
   const foot=el('div','dfoot'),btns=el('div','dbtns');
   const xb=el('button','tog','Expand');xb.disabled=!!bz||!c.deep;xb.onclick=()=>{opened.add(c.id);if(pos<list.length-1)go(c,1);else expandNow(c)};btns.append(xb);
   if(cur&&cur.tech){const tb=el('button','tog'+(tShown?' on':''),tShown?'Simpler':'More technical');tb.onclick=()=>{tShown?techAt.delete(tKey):techAt.add(tKey);drawDeck(c)};btns.append(tb)}
-  if(ytId(c.url||'')&&!(deck[c.id]||[]).some(k=>k.kind==='transcript')){const tr=el('button','tog','Transcript');tr.disabled=!!bz;tr.onclick=()=>getTranscript(c);btns.append(tr)}
+  if(ytId(c.url||'')&&!c.fromTranscript&&!(deck[c.id]||[]).some(k=>k.kind==='transcript')){const tr=el('button','tog','Transcript');tr.disabled=!!bz;tr.onclick=()=>getTranscript(c);btns.append(tr)}
   foot.append(btns);
   if(n>1&&(pos>0||opened.has(c.id)||(deck[c.id]||[]).length)){const pg=el('div','pager'),pv=el('button','pa','‹'),nx=el('button','pa','›'),num=el('span','pn',String(pos+1));
     pv.setAttribute('aria-label','Previous card');nx.setAttribute('aria-label','Next card');num.setAttribute('aria-label','Card '+(pos+1)+' of '+n);
@@ -497,7 +497,7 @@ async function expandNow(c){
   const title=level===1?'Going deeper':'Going deeper, part '+level;
   deckBusy[c.id]={title,msg:'Opus 5.5 is going deeper'};deckPos[c.id]=deckOf(c).length;slideDir[c.id]='r';drawDeck(c);
   const shown=list.map((k,i)=>'Card '+(i+2)+' ('+k.title+'):\n'+k.text).join('\n\n').slice(-3800);
-  const send='Expand on the explanation cards already shown, going one level deeper than the last card. Keep the labeled-paragraph style ("Simple version:", "How it works:", "The full picture:", "Words to know:" as they fit), use the real terms with a few-word definition, give the specifics and numbers the source supports, and do not repeat what earlier cards said. Do not add a Next line.';
+  const send='Expand on the explanation cards already shown, going one level deeper than the last card. Keep the labeled-paragraph style ("Simple version:", "How it works:", "The full picture:", "Words to know:" as they fit), use the real terms with a few-word definition, give the specifics and numbers the source supports, and do not repeat what earlier cards said. Keep it under 400 words. Do not add a Next line.';
   try{const j=await call('ask',{card:c.id,q:send,post:postText(c).slice(0,5000)+(shown?'\n\nCARDS ALREADY SHOWN AFTER THE FIRST:\n'+shown:''),history:[]});
     list.push({kind:'expand',title,text:splitNext(j.a||'').text,at:Date.now()});saveDeck();mark(c,{explain:true},true)}
   catch(e){deckErr[c.id]='Expand did not go through. '+e.message;deckPos[c.id]=Math.max(0,deckOf(c).length-1)}
@@ -556,7 +556,7 @@ async function fillNow(ids){
 }
 
 /* ---------- Transcript: Gemini watches the video (Google's official YouTube-link feature), Opus 5.5 writes a card from it ---------- */
-const GEM_MODELS=['gemini-3.8-flash','gemini-helium','gemini-3.5-flash'];
+const GEM_MODELS=['gemini-3.8-flash','gemini-3.7-flash','gemini-3.6-flash','gemini-3.5-flash'];
 const getGem=()=>{try{return localStorage.getItem('ms-gemini')||''}catch(e){return ''}};
 function askGem(){return new Promise(done=>{
   const s=el('div','sheet'),f=el('form'),inp=el('input'),err=el('div','err'),row=el('div','row2'),no=el('button','ghost','Cancel'),ok=el('button','pill','Save');
@@ -660,6 +660,41 @@ function merge(){const seen=new Set(),out=[];for(const c of extra.concat(base)){
 const saveExtra=()=>store('ms-extra',extra.slice(0,100));
 const saveThreads=()=>store('ms-threads',threads);
 
+/* ---------- One brain: what you did on any device shows up on every device ---------- */
+let pulledAt=0,pulling=false;
+async function pullState(){
+  if(!getPass()||pulling)return;pulling=true;
+  let j=null;try{j=await call('state')}catch(e){}
+  pulling=false;if(!j)return;pulledAt=Date.now();
+  let changed=false;const touched=new Set();
+  const sm=j.marks||{};
+  for(const id in sm){
+    const s=sm[id]||{},had=!!marks[id],m=Object.assign({},marks[id]||{}),ts=Object.assign({},m.ts||{});let any=false;
+    for(const k of SYNC){const e=s[k],t=e?Number(e.t)||0:0;if(!e||!(t>(ts[k]||0))||queue.some(q=>q.card===id&&q.action===k))continue;ts[k]=t;if(!!m[k]!==!!e.v){m[k]=!!e.v;any=true}}
+    if(!had&&!any)continue;
+    if(!had){m.topic=s.topic||'';m.kind=s.kind||'';m.src=s.src||'';m.at=new Date().toISOString()}
+    m.ts=ts;marks[id]=m;if(any){changed=true;touched.add(id)}
+  }
+  const st=j.threads||{};
+  for(const id in st){const list=threads[id]||(threads[id]=[]);let add=false;
+    for(const h of st[id]||[]){if(!h||!h.a)continue;const at=Number(h.at)||Date.now();
+      if(list.some(x=>x.a===h.a||(x.q===h.q&&Math.abs((x.at||0)-at)<9e5)))continue;list.push({q:h.q,a:h.a,at});add=true}
+    if(add){list.sort((a,b)=>(a.at||0)-(b.at||0));changed=true;touched.add(id)}else if(!list.length)delete threads[id]}
+  const sx=j.expands||{};
+  for(const id in sx){const list=deck[id]||(deck[id]=[]);let add=false;
+    for(const e of (sx[id]||[]).slice().sort((a,b)=>(a.at||0)-(b.at||0))){const text=splitNext(e.text).text;if(!text||list.some(k=>k.kind==='expand'&&k.text===text))continue;
+      const n=list.filter(k=>k.kind==='expand').length+1;list.push({kind:'expand',title:n===1?'Going deeper':'Going deeper, part '+n,text,at:Number(e.at)||Date.now()});add=true}
+    if(add){changed=true;touched.add(id)}else if(!list.length)delete deck[id]}
+  const sv=j.transcripts||{};
+  for(const c of cards){const y=ytId(c.url||''),r=y&&sv[y];if(!r||!r.deep||c.fromTranscript)continue;const list=deck[c.id]||(deck[c.id]=[]);if(list.some(k=>k.kind==='transcript'))continue;
+    list.push({kind:'transcript',title:'From the transcript',text:r.deep,tech:r.tech||'',moments:r.moments||[],at:Date.now()});changed=true;touched.add(c.id)}
+  saveAll();if(!changed)return;saveThreads();saveDeck();
+  const typing=document.activeElement&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
+  if(playing.size||typing){touched.forEach(id=>{const c=cards.find(x=>x.id===id);if(c)redraw(c)});return}
+  if(window.scrollY<300)orderKey='';
+  render();
+}
+
 /* ---------- Reading signals ---------- */
 function note(title,text){const n=el('div','note');n.append(el('b','',title),document.createTextNode(text));return n}
 let io=null;
@@ -700,15 +735,16 @@ function render(){
       else frag.append(post(c));
     }
     feed.replaceChildren(frag);watch();
+    if(jumpTo){const t=document.querySelector(sel(jumpTo));if(t)t.scrollIntoView({block:'center'})}
   }
   const top=$('top5');top.replaceChildren();
   base.filter(c=>c.top&&c.day===(base[0]||{}).day).slice(0,5).forEach(c=>{const b=el('button','row');b.append(el('small','',(TOPICS[c.topic]||['AI'])[0]+' · '+(c.src||'')),el('b','',c.hook||''));b.onclick=()=>{const t=document.querySelector(sel(c.id));if(t)t.scrollIntoView({block:'center',behavior:'smooth'})};top.append(b)});
   if(base.length)$('stamp').textContent='Latest: '+dayShort(base[0].day);
 }
 function mark(c,change,quiet){
-  const prev=marks[c.id]||{};
-  for(const k of SYNC)if(k in change&&!!change[k]!==!!prev[k])queue.push({card:c.id,action:k,value:!!change[k],topic:c.topic||'',kind:c.kind||'',src:c.src||'',hook:(c.hook||'').slice(0,200),at:Date.now()});
-  marks[c.id]=Object.assign({like:false,save:false},prev,change,{topic:c.topic||'',kind:c.kind||'',src:c.src||'',at:new Date().toISOString()});
+  const prev=marks[c.id]||{},ts=Object.assign({},prev.ts||{}),now=Date.now();
+  for(const k of SYNC)if(k in change&&!!change[k]!==!!prev[k]){ts[k]=now;queue.push({card:c.id,action:k,value:!!change[k],topic:c.topic||'',kind:c.kind||'',src:c.src||'',hook:(c.hook||'').slice(0,200),at:now})}
+  marks[c.id]=Object.assign({like:false,save:false},prev,change,{topic:c.topic||'',kind:c.kind||'',src:c.src||'',ts,at:new Date().toISOString()});
   if(!quiet)render();
   clearTimeout(saveTimer);saveTimer=setTimeout(saveAll,600);
   clearTimeout(flushTimer);flushTimer=setTimeout(flush,15000);
@@ -737,6 +773,8 @@ function chips(){
 }
 
 /* ---------- Wiring ---------- */
+let jumpTo=decodeURIComponent(location.hash.slice(1))||null;
+const stopJump=()=>{jumpTo=null};['wheel','touchstart','keydown','mousedown'].forEach(t=>addEventListener(t,stopJump,{once:true,passive:true}));setTimeout(stopJump,5000);
 const lt=$('lookText'),lg=$('lookGo');
 const grow=()=>{lt.style.height='auto';lt.style.height=lt.scrollHeight+'px'};
 lt.addEventListener('input',()=>{lg.disabled=!lt.value.trim();grow()});
@@ -749,7 +787,7 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{mode=b.datas
 $('q').addEventListener('input',e=>{query=e.target.value;render()});
 document.addEventListener('click',()=>{if(menuOpen.id){menuOpen.id=null;render()}});
 addEventListener('pagehide',()=>{const now=performance.now();vis.forEach((t,id)=>dwell(id,now-t));vis.clear();beacon()});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')beacon();else flush()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')beacon();else{flush();if(Date.now()-pulledAt>3e5){loadExtra();pullState()}}});
 navs();chips();
 (async()=>{
   marks=load('ms-marks',{})||{};threads=load('ms-threads',{})||{};deck=load('ms-deck',{})||{};queue=load('ms-queue',[])||[];
@@ -764,7 +802,7 @@ navs();chips();
   }catch(e){failed='The feed could not load. Pull down to refresh, or try again in a minute.'}
   merge();
   const keep=new Set(cards.map(c=>c.id));for(const id in marks)if(!keep.has(id)&&!marks[id].save&&Date.now()-new Date(marks[id].at||0)>30*864e5)delete marks[id];
-  render();drawPend();loadExtra();flush();
+  render();drawPend();loadExtra();flush();pullState();
 })();
 </script>
 </body>
