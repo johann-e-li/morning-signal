@@ -324,7 +324,7 @@ function personal(c,agg){
   for(const x of ACTS){let p=0;for(const k of keys){const a=agg[k];p+=a?((a[x]||0)+PRIOR[x]*5)/(a.n+5):PRIOR[x]}s+=W[x]*p/keys.length}
   return s;
 }
-const pinnedNow=c=>c.look&&Date.now()-(c.lookAt||0)<PIN_MS;
+const pinnedNow=c=>c.pinUntil?Date.now()<c.pinUntil:!!c.look&&Date.now()-(c.lookAt||0)<PIN_MS;
 function rankFeed(){
   const agg=affinity(),pool=[];
   const pins=cards.filter(c=>pinnedNow(c)&&!(marks[c.id]||{}).hide).sort((a,b)=>((b.lookAt||0)-(a.lookAt||0))||((b.sort||0)-(a.sort||0)));
