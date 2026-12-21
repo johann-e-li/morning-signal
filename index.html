@@ -291,7 +291,7 @@ const W={like:.5,save:20,open:11,explain:10,dwell:.5,skip:-.5,hide:0};
 const PRIOR={like:.15,save:.05,open:.15,explain:.1,dwell:.4,skip:.3,hide:.02};
 const ACTS=Object.keys(W),SYNC=['like','save','open','explain','dwell','skip','hide'],PIN_MS=864e5,KEEP_MS=14*864e5;
 let base=[],extra=[],cards=[],marks={},threads={},deck={},queue=[],pend=[],order=[],orderKey='',view='home',mode='foryou',topic='all',query='',loaded=false,marksLoaded=false,failed='';
-const thOpen=new Set(),expOpen=new Set(),techAt=new Set(),filling=new Set(),asking={},deckBusy={},deckErr={},deckPos={},slideDir={},startAt={},menuOpen={id:null},vis=new Map(),playing=new Set();let saveTimer=0,flushTimer=0;
+const thOpen=new Set(),expOpen=new Set(),techAt=new Set(),opened=new Set(),filling=new Set(),asking={},deckBusy={},deckErr={},deckPos={},slideDir={},startAt={},menuOpen={id:null},vis=new Map(),playing=new Set();let saveTimer=0,flushTimer=0;
 const ytId=u=>{const m=/^https:\/\/(?:www\.|m\.)?youtube\.com\/watch\?v=([\w-]{6,})/.exec(u)||/^https:\/\/youtu\.be\/([\w-]{6,})/.exec(u);return m?m[1]:null};
 const xId=u=>{const m=/^https:\/\/(?:x|twitter)\.com\/[^/]+\/status\/(\d+)/.exec(u);return m?m[1]:null};
 let xReady=null;const loadX=()=>xReady||(xReady=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://platform.twitter.com/widgets.js';s.onload=()=>window.twttr&&twttr.ready?twttr.ready(ok):no();s.onerror=no;document.head.append(s)}));
@@ -441,7 +441,13 @@ const ava=(t,cls)=>el('div','ra'+(cls?' '+cls:''),t);
 function head(name,sub){const d=el('div','rn');d.append(el('b','',name));if(sub)d.append(el('span','','· '+sub));return d}
 function busy(text){const d=el('div','busy');d.append(el('span','spin sm'),document.createTextNode(text));return d}
 const saveDeck=()=>store('ms-deck',deck);
-const deckOf=c=>[{kind:'explain',title:'Explained',text:c.deep||'',tech:c.tech||''}].concat(deck[c.id]||[]);
+const LABG=/^\s*(Simple version|How it works|The full picture|Why people care|Words to know):/im;
+function blurbOf(c){
+  if(c.blurb)return c.blurb;const d=String(c.deep||'');if(!LABG.test(d))return d.trim();
+  const parts=d.split(/\n\s*\n/),get=l=>{const p=parts.find(x=>x.trim().toLowerCase().startsWith(l));return p?p.trim().replace(LAB,''):''};
+  return [get('simple version'),get('why people care')].filter(Boolean).join(' ')||d;
+}
+const deckOf=c=>{const first={kind:'explain',title:'Explained',text:blurbOf(c)},full=LABG.test(String(c.deep||''))?[{kind:'full',title:'In more detail',text:c.deep,tech:c.tech||''}]:[];return [first].concat(full,deck[c.id]||[])};
 function go(c,d){
   const n=deckOf(c).length+(deckBusy[c.id]?1:0),cur=deckPos[c.id]||0,p=Math.max(0,Math.min(n-1,cur+d));
   if(p===cur)return;slideDir[c.id]=d>0?'r':'l';deckPos[c.id]=p;drawDeck(c);
@@ -465,11 +471,11 @@ function deckBox(c){
   if(deckErr[c.id]&&!bz)body.append(el('div','rt err',deckErr[c.id]));
   box.append(body);
   const foot=el('div','dfoot'),btns=el('div','dbtns');
-  const xb=el('button','tog','Expand');xb.disabled=!!bz||!c.deep;xb.onclick=()=>expandNow(c);btns.append(xb);
+  const xb=el('button','tog','Expand');xb.disabled=!!bz||!c.deep;xb.onclick=()=>{opened.add(c.id);if(pos<list.length-1)go(c,1);else expandNow(c)};btns.append(xb);
   if(cur&&cur.tech){const tb=el('button','tog'+(tShown?' on':''),tShown?'Simpler':'More technical');tb.onclick=()=>{tShown?techAt.delete(tKey):techAt.add(tKey);drawDeck(c)};btns.append(tb)}
   if(ytId(c.url||'')&&!(deck[c.id]||[]).some(k=>k.kind==='transcript')){const tr=el('button','tog','Transcript');tr.disabled=!!bz;tr.onclick=()=>getTranscript(c);btns.append(tr)}
   foot.append(btns);
-  if(n>1){const pg=el('div','pager'),pv=el('button','pa','‹'),nx=el('button','pa','›'),num=el('span','pn',String(pos+1));
+  if(n>1&&(pos>0||opened.has(c.id)||(deck[c.id]||[]).length)){const pg=el('div','pager'),pv=el('button','pa','‹'),nx=el('button','pa','›'),num=el('span','pn',String(pos+1));
     pv.setAttribute('aria-label','Previous card');nx.setAttribute('aria-label','Next card');num.setAttribute('aria-label','Card '+(pos+1)+' of '+n);
     pv.disabled=pos===0;nx.disabled=pos>=n-1;pv.onclick=()=>go(c,-1);nx.onclick=()=>go(c,1);pg.append(pv,num,nx);foot.append(pg)}
   box.append(foot);
@@ -487,7 +493,7 @@ function drawDeck(c){
 }
 async function expandNow(c){
   if(deckBusy[c.id]||!c.deep)return;delete deckErr[c.id];
-  const list=deck[c.id]||(deck[c.id]=[]),level=list.filter(k=>k.kind==='expand').length+1;
+  const list=deck[c.id]||(deck[c.id]=[]),level=list.filter(k=>k.kind==='expand').length+1;opened.add(c.id);
   const title=level===1?'Going deeper':'Going deeper, part '+level;
   deckBusy[c.id]={title,msg:'Opus 5.5 is going deeper'};deckPos[c.id]=deckOf(c).length;slideDir[c.id]='r';drawDeck(c);
   const shown=list.map((k,i)=>'Card '+(i+2)+' ('+k.title+'):\n'+k.text).join('\n\n').slice(-3800);
