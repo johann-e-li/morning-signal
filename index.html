@@ -112,6 +112,7 @@ header{position:sticky;top:0;z-index:5;background:rgba(0,0,0,.65);backdrop-filte
 .card .t{overflow-wrap:anywhere}
 .deep{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:16px;background:rgb(22,24,28);white-space:pre-line}
 .deep b{display:block;margin-bottom:4px}
+.deep button{margin-top:10px;display:block;height:36px;padding:0 16px;border-radius:9999px;background:rgb(239,243,244);color:rgb(15,20,25);font-weight:700}
 .card.player{cursor:default}
 .card .stage{position:relative;width:100%;border:0;background-size:cover;background-position:center;cursor:pointer}
 .card iframe{display:block;width:100%;aspect-ratio:16/9;border:0;background:#000}
@@ -285,7 +286,7 @@ function post(c){
       cap.append(el('div','d',c.kind==='paper'?'Paper · '+(c.dom||''):String(c.dom||'').split(' ')[0]),el('div','t',c.link||'Open source'));a.append(cap);main.append(a);
     }
   }
-  const deepBox=()=>{const d=el('div','deep');d.append(el('b','','Explained'),document.createTextNode(c.deep||''));return d};
+  const deepBox=()=>{const d=el('div','deep'),h=el('b','','Explained'),tx=el('span','',c.deep||'');d.append(h,tx);if(c.tech){const fb=el('button','','More technical');let on=false;fb.onclick=e=>{e.stopPropagation();on=!on;tx.textContent=on?c.tech:c.deep;h.textContent=on?'Explained, technical':'Explained';fb.textContent=on?'Back to simple':'More technical'};d.append(fb)}return d};
   const askBox=()=>{const box=el('div','thread'),f=el('form'),inp=el('input'),go=el('button','','Ask Claude');inp.id='ask-'+c.id;inp.type='text';inp.placeholder='Ask anything about this post';inp.autocomplete='off';inp.setAttribute('aria-label','Your question');go.type='submit';f.onclick=e=>e.stopPropagation();
     f.onsubmit=e=>{e.preventDefault();const q=inp.value.trim();if(!q)return;mark(c,{explain:true},true);window.open('https://claude.ai/new?q='+encodeURIComponent('About this post from my Morning Signal feed: "'+(c.hook||'')+'" ('+(c.url||'')+'). '+q+' Answer in plain words first, then give me the full picture, then define any terms.'),'_blank','noopener')};
     f.append(inp,go);box.append(f,el('small','','Opens Claude with your question filled in.'));return box};
