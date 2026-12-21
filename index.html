@@ -556,7 +556,7 @@ async function fillNow(ids){
 }
 
 /* ---------- Transcript: Gemini watches the video (Google's official YouTube-link feature), Opus 5.5 writes a card from it ---------- */
-const GEM_MODEL='gemini-3.8-flash';
+const GEM_MODELS=['gemini-3.8-flash','gemini-helium','gemini-3.5-flash'];
 const getGem=()=>{try{return localStorage.getItem('ms-gemini')||''}catch(e){return ''}};
 function askGem(){return new Promise(done=>{
   const s=el('div','sheet'),f=el('form'),inp=el('input'),err=el('div','err'),row=el('div','row2'),no=el('button','ghost','Cancel'),ok=el('button','pill','Save');
@@ -573,17 +573,29 @@ function gemText(j){
   walk(j&&(j.outputs||j.output));if(!t&&j&&j.candidates)walk(j.candidates.map(x=>x.content));
   return t.trim();
 }
-async function geminiRundown(url){
+async function geminiRundown(url,status){
   let key=getGem();
   if(!key){if(!await askGem())throw new Error('No Gemini key entered yet.');key=getGem()}
   const prompt='Watch this video and write a detailed, timestamped rundown for someone who will not watch it. Every 30 to 60 seconds, write a line that starts with the timestamp as [m:ss] and says what is said and shown at that point: the claims, names, numbers, methods and examples. Paraphrase, quoting only a few words at a time. End with a line that starts "Sources named:" listing the papers, people and companies it cites.';
-  let r;
-  try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/interactions',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({model:GEM_MODEL,input:[{type:'text',text:prompt},{type:'video',uri:url}]})})}
-  catch(e){throw new Error('Could not reach Gemini. Check your connection.')}
-  let j={};try{j=await r.json()}catch(e){}
-  if(!r.ok){const msg=(j.error&&j.error.message)||('Gemini error '+r.status);if((r.status===400&&/key/i.test(msg))||r.status===401||r.status===403){try{localStorage.removeItem('ms-gemini')}catch(e){}throw new Error('Gemini did not accept the key. Tap Transcript again to paste it again.')}throw new Error(msg)}
-  const t=gemText(j);if(!t)throw new Error('Gemini sent back no text for this video.');
-  return t;
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  let last='';
+  /* Busy models get two tries each, then the next Gemini model takes over. */
+  for(let m=0;m<GEM_MODELS.length;m++){
+    for(let tryN=0;tryN<2;tryN++){
+      if(m||tryN)status&&status(m?'Gemini is busy, so another Gemini model is watching the video':'Gemini is busy. Trying again');
+      let r;
+      try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/interactions',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({model:GEM_MODELS[m],input:[{type:'text',text:prompt},{type:'video',uri:url}]})})}
+      catch(e){throw new Error('Could not reach Gemini. Check your connection.')}
+      let j={};try{j=await r.json()}catch(e){}
+      if(r.ok){const t=gemText(j);if(t)return t;last='Gemini sent back no text for this video.';break}
+      const msg=(j.error&&j.error.message)||('Gemini error '+r.status);last=msg;
+      if((r.status===400&&/api key|key not valid|invalid key/i.test(msg))||r.status===401||r.status===403){try{localStorage.removeItem('ms-gemini')}catch(e){}throw new Error('Gemini did not accept the key. Tap Transcript again to paste it again.')}
+      if(r.status===404||/not found|not supported|unknown model/i.test(msg))break;
+      if(r.status===429||r.status===500||r.status===503||/high demand|overloaded|unavailable|exhausted|try again/i.test(msg)){await wait(tryN?1500:4000);continue}
+      throw new Error(msg);
+    }
+  }
+  throw new Error(last||'Gemini could not take the video right now. Try again in a few minutes.');
 }
 async function getTranscript(c){
   if(deckBusy[c.id])return;delete deckErr[c.id];expOpen.add(c.id);
@@ -595,7 +607,7 @@ async function getTranscript(c){
     try{r=await call('transcript',{card:c.id,url:c.url,post:postText(c)})}catch(e){if(!/Paste the transcript first/i.test(e.message))throw e}
     if(!r){
       step('Gemini is watching the video. Long videos can take a minute or two');
-      const rundown=await geminiRundown(c.url);
+      const rundown=await geminiRundown(c.url,step);
       step('Opus 5.5 is writing the card from it');
       r=await call('transcript',{card:c.id,url:c.url,post:postText(c),transcript:rundown});
     }
