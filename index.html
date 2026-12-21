@@ -336,7 +336,7 @@ button.trow:hover{background:rgba(255,255,255,.03)}
 </div>
 
 <script>
-/* The script in Johann's Google account. It holds the Claude key; this page only knows its address. Every call needs the passcode, which lives on this device only. */
+/* The backend script. It holds the Claude key; this page only knows its address. Every call needs the passcode, which lives on this device only. */
 const API='https://script.google.com/macros/s/AKfycbwgowb2Xh1LHeCEd0jgwoW2hwTHmS3sXvTUqvQoKPyaSrQSToBc8MF5VgbNRhM4ZEhpUA/exec';
 const TOPICS={all:['For you','#e7e9ea'],med:['Medicine','#ff7b7b'],robo:['Robotics','#ffb648'],silico:['In silico','#5ad6c8'],startup:['Startups','#b99cf6'],models:['Models and tools','#6db7f2']};
 const VIEWS={home:['Home','<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],explore:['Explore','<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'],videos:['Videos','<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>'],papers:['Papers','<path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/>'],saved:['Saved','<path d="M6 4h12v17l-6-4-6 4z"/>']};
@@ -493,7 +493,7 @@ function post(c){
   const likeB=act('like','like','',m.like,b=>{const v=!(marks[c.id]||{}).like;mark(c,{like:v},true);b.classList.toggle('on',v);b.setAttribute('aria-pressed',String(v))},'Like');
   const n=(threads[c.id]||[]).length;
   const askB=act('exp ask-b','ask',n?String(n):'Ask',thOpen.has(c.id),()=>{if(thOpen.has(c.id))thOpen.delete(c.id);else thOpen.add(c.id);drawThread(c);const i=document.getElementById('ask-'+c.id);if(i)i.focus()},'Ask about this post');
-  const exB=act('exp exp-b','exp','Explain',expOpen.has(c.id),()=>{if(expOpen.has(c.id))expOpen.delete(c.id);else{expOpen.add(c.id);mark(c,{explain:true},true);if(c.look&&!c.deep&&!filling.has(c.id))fillNow([c.id])}drawDeck(c)},'Explain this post');
+  const exB=act('exp exp-b','exp','Explain',expOpen.has(c.id),()=>{if(expOpen.has(c.id))expOpen.delete(c.id);else{expOpen.add(c.id);mark(c,{explain:true},true);if(!c.deep&&!c.fromTranscript&&!fillWait[c.id])fillNow([c.id])}drawDeck(c)},'Explain this post');
   const saveB=act('save','save','',m.save,b=>{const v=!(marks[c.id]||{}).save;mark(c,{save:v},true);b.classList.toggle('on',v);b.setAttribute('aria-pressed',String(v))},'Save');
   g1.append(likeB,askB,exB);g2.append(saveB);
   if(url&&!y){const o=el('a','open');o.href=url;o.target='_blank';o.rel='noopener';o.innerHTML=I.open;o.setAttribute('aria-label','Open the source');o.onclick=()=>mark(c,{open:true},true);g2.append(o)}
@@ -527,6 +527,10 @@ function blurbOf(c){
   return [get('simple version'),get('why people care')].filter(Boolean).join(' ')||d;
 }
 const deckOf=c=>{const first={kind:'explain',title:'Explained',text:blurbOf(c)},full=LABG.test(String(c.deep||''))?[{kind:'full',title:'In more detail',text:c.deep,tech:c.tech||'',moments:Array.isArray(c.moments)?c.moments:[]}]:[];return [first].concat(full,deck[c.id]||[])};
+function deeperNow(c){
+  delete c.fillErr;delete deckErr[c.id];deckBusy[c.id]={title:'In more detail',msg:'Opus 5.5 is writing the deeper version'};deckPos[c.id]=deckOf(c).length;drawDeck(c);
+  fillNow([c.id]).then(()=>{delete deckBusy[c.id];if(c.deep)deckPos[c.id]=1;else deckErr[c.id]='The deeper version did not come through. '+(c.fillErr||'')+' Tap Expand to try again.';drawDeck(c)});
+}
 function go(c,d){
   const n=deckOf(c).length+(deckBusy[c.id]?1:0),cur=deckPos[c.id]||0,p=Math.max(0,Math.min(n-1,cur+d));
   if(p===cur)return;slideDir[c.id]=d>0?'r':'l';deckPos[c.id]=p;drawDeck(c);
@@ -539,10 +543,9 @@ function deckBox(c){
   const body=el('div','dbody'+(slideDir[c.id]?' in-'+slideDir[c.id]:''));delete slideDir[c.id];
   body.append(el('b','dt',slot?bz.title:(tShown?cur.title+', technical':cur.title)));
   if(slot)body.append(busy(bz.msg));
-  else if(pos===0&&!c.deep){
-    if(c.look&&filling.has(c.id))body.append(busy('Opus 5.5 is writing the explanation'));
-    else if(c.look){body.append(el('div','rt'+(c.fillErr?' err':''),c.fillErr?'The explanation did not come through. '+c.fillErr:'The explanation is not written yet.'));const b=el('button','tog','Write it now');b.onclick=()=>{delete c.fillErr;fillNow([c.id])};body.append(b)}
-    else body.append(el('div','rt','This post has no explanation yet. Tap Ask to ask about it.'));
+  else if(pos===0&&!blurbOf(c)){
+    if(filling.has(c.id))body.append(busy('Opus 5.5 is writing the explanation'));
+    else{body.append(el('div','rt'+(c.fillErr?' err':''),c.fillErr?'The explanation did not come through. '+c.fillErr:'The explanation is not written yet.'));const b=el('button','tog','Write it now');b.onclick=()=>{delete c.fillErr;fillNow([c.id])};body.append(b)}
   }else{
     body.append(rich(tShown?cur.tech:cur.text));
     if(cur.moments&&cur.moments.length){const km=el('div','moments');km.append(el('b','','Key moments'));cur.moments.forEach(mo=>{const b=el('button','');b.append(el('span','ts',mo.t),document.createTextNode(' '+mo.text));b.onclick=()=>playAt(c,mo.s);km.append(b)});body.append(km)}
@@ -550,7 +553,7 @@ function deckBox(c){
   if(deckErr[c.id]&&!bz)body.append(el('div','rt err',deckErr[c.id]));
   box.append(body);
   const foot=el('div','dfoot'),btns=el('div','dbtns');
-  const xb=el('button','tog','Expand');xb.disabled=!!bz||!c.deep;xb.onclick=()=>{opened.add(c.id);if(pos<list.length-1)go(c,1);else expandNow(c)};btns.append(xb);
+  const xb=el('button','tog','Expand');xb.disabled=!!bz||!blurbOf(c);xb.onclick=()=>{opened.add(c.id);if(pos<list.length-1)go(c,1);else if(!c.deep&&!c.fromTranscript)deeperNow(c);else expandNow(c)};btns.append(xb);
   if(cur&&cur.tech){const tb=el('button','tog'+(tShown?' on':''),tShown?'Simpler':'More technical');tb.onclick=()=>{tShown?techAt.delete(tKey):techAt.add(tKey);drawDeck(c)};btns.append(tb)}
   if(ytId(c.url||'')&&!c.fromTranscript&&!(deck[c.id]||[]).some(k=>k.kind==='transcript')){const tr=el('button','tog','Transcript');tr.disabled=!!bz;tr.onclick=()=>getTranscript(c);btns.append(tr)}
   foot.append(btns);
@@ -623,15 +626,37 @@ async function askNow(c,q){
   catch(e){item={q,err:e.message,at:Date.now()}}
   (threads[c.id]=threads[c.id]||[]).push(item);delete asking[c.id];saveThreads();drawThread(c);
 }
-async function fillNow(ids){
-  ids=ids.filter(id=>!filling.has(id));if(!ids.length)return;
-  ids.forEach(id=>filling.add(id));
-  const mine=()=>ids.map(id=>cards.find(x=>x.id===id)).filter(Boolean);
-  mine().forEach(drawDeck);
-  try{const j=await call('fill',{ids}),f=j.fills||{};
-    for(const c of extra){const r=f[c.id];if(!r)continue;if(r.error)c.fillErr=r.error;else{c.deep=r.deep;c.tech=r.tech;delete c.fillErr}}}
-  catch(e){mine().forEach(c=>{c.fillErr=e.message})}
-  ids.forEach(id=>filling.delete(id));saveExtra();mine().forEach(drawDeck);
+const fillWait={};
+function fillNow(ids){
+  const need=ids.filter(id=>!fillWait[id]);
+  if(need.length){
+    const p=(async()=>{
+      need.forEach(id=>filling.add(id));
+      const mine=()=>need.map(id=>cards.find(x=>x.id===id)).filter(Boolean);
+      mine().forEach(drawDeck);
+      const lookIds=mine().filter(c=>c.look).map(c=>c.id),send=mine().filter(c=>!c.look).map(c=>({id:c.id,hook:c.hook,body:c.body,blurb:c.blurb,facts:c.facts,link:c.link,url:c.url,src:c.src,dom:c.dom}));
+      try{const j=await call('fill',{ids:lookIds,cards:send}),f=j.fills||{};
+        for(const c of mine()){const r=f[c.id];if(!r){c.fillErr='No answer came back.';continue}
+          if(r.error)c.fillErr=r.error;else{c.deep=r.deep;c.tech=r.tech||'';delete c.fillErr;if(!c.look)fills[c.id]={deep:r.deep,tech:r.tech||'',at:Date.now()}}}}
+      catch(e){mine().forEach(c=>{c.fillErr=e.message})}
+      need.forEach(id=>{filling.delete(id);delete fillWait[id]});saveExtra();saveFills();mine().forEach(drawDeck);
+    })();
+    need.forEach(id=>{fillWait[id]=p});
+  }
+  return Promise.all(ids.map(id=>fillWait[id]).filter(Boolean));
+}
+/* Write ahead: when the feed opens, the backend writes the deeper versions for the top posts, so Expand is usually instant. */
+let prefetching=false;
+async function prefetchFills(){
+  if(prefetching||!getPass())return;prefetching=true;
+  try{const recent=c=>{const d=new Date((c.day||'1970-01-01')+'T12:00:00').getTime();return Date.now()-d<2.5*864e5};
+    for(let round=0;round<12;round++){
+      const byId=new Map(cards.map(c=>[c.id,c])),ids=(order.length?order:cards.map(c=>c.id)).filter(id=>id!=='__caught__');
+      const todo=ids.map(id=>byId.get(id)).filter(c=>c&&!c.deep&&!c.look&&!c.fromTranscript&&!c.fillErr&&!fillWait[c.id]&&recent(c)),want=todo.filter(c=>!c.explore).concat(todo.filter(c=>c.explore)).slice(0,5);   /* For You posts first, then Explore */
+      if(!want.length)break;
+      await fillNow(want.map(c=>c.id));
+    }}
+  finally{prefetching=false}
 }
 
 /* ---------- Transcript: Gemini watches the video (Google's official YouTube-link feature), Opus 5.5 writes a card from it ---------- */
@@ -738,18 +763,22 @@ async function loadExtra(){
     extra=[...mine.values()].filter(c=>Date.now()-(c.lookAt||0)<KEEP_MS||(marks[c.id]||{}).save);saveExtra();merge();if(!playing.size)render();
   }catch(e){}
 }
-function merge(){const seen=new Set(),out=[];for(const c of extra.concat(base)){if(!c||!c.id||seen.has(c.id))continue;seen.add(c.id);out.push(c)}cards=out.sort((a,b)=>(tOf(b)-tOf(a))||((b.sort||0)-(a.sort||0)))}
+function merge(){const seen=new Set(),out=[];for(const c of extra.concat(base)){if(!c||!c.id||seen.has(c.id))continue;seen.add(c.id);out.push(c)}applyFills(out);cards=out.sort((a,b)=>(tOf(b)-tOf(a))||((b.sort||0)-(a.sort||0)))}
 const saveExtra=()=>store('ms-extra',extra.slice(0,100));
+/* Deeper and technical explanations are written by the backend (your API key), kept here and in the Sheet for every device. */
+let fills={};
+const applyFills=list=>{for(const c of list){const f=c&&fills[c.id];if(f&&!c.deep){c.deep=f.deep;c.tech=f.tech||''}}return list};
+function saveFills(){const keep=new Set(cards.map(c=>c.id)),cut=Date.now()-3*864e5;for(const id in fills)if(!keep.has(id)&&(fills[id].at||0)<cut)delete fills[id];store('ms-fills',fills)}
 let cardsAt=0;
 async function loadCards(first){
   cardsAt=Date.now();
   try{
     const r=await fetch('cards.json?t='+Date.now(),{cache:'no-store'});
     if(!r.ok)throw new Error(r.status);
-    const list=await r.json(),next=(Array.isArray(list)?list:[]).filter(c=>c&&c.id).sort((a,b)=>(b.sort||0)-(a.sort||0));
+    const list=await r.json(),next=applyFills((Array.isArray(list)?list:[]).filter(c=>c&&c.id).sort((a,b)=>(b.sort||0)-(a.sort||0)));
     const changed=next.map(c=>c.id+(c.deep?'+':'')).join('|')!==base.map(c=>c.id+(c.deep?'+':'')).join('|');
     base=next;loaded=true;failed='';if(first||changed)store('ms-cards',next);
-    if(!first&&changed){merge();if(!playing.size){if(window.scrollY<300)orderKey='';render()}}
+    if(!first&&changed){merge();if(!playing.size){if(window.scrollY<300)orderKey='';render()}setTimeout(prefetchFills,1500)}
   }catch(e){if(first){failed='The feed could not load. Pull down to refresh, or try again in a minute.';
     if(!base.length){const saved=load('ms-cards',[]);if(Array.isArray(saved)&&saved.length){base=saved.filter(c=>c&&c.id);failed='No connection right now. This is the last copy that loaded.'}}}}
   if(first)merge();
@@ -804,7 +833,7 @@ const wordsOf=x=>String(x||'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').split(/
 const textOf=c=>((c.hook||'')+' '+(c.body||'')+' '+(c.link||'')+' '+(c.src||'')+' '+(c.look||'')).toLowerCase();
 const activeFollows=()=>Object.entries(follows).filter(([n,f])=>f&&f.until>Date.now());
 const following=n=>!!(follows[n]&&follows[n].until>Date.now());
-function matchesFollow(c,name){const ws=wordsOf(name);if(!ws.length)return false;const t=textOf(c);return ws.filter(w=>t.includes(w)).length>=Math.min(2,ws.length)}
+function matchesFollow(c,name){const ws=[...new Set(wordsOf(name))];if(!ws.length)return false;const tw=new Set(wordsOf(textOf(c))),has=w=>tw.has(w)||tw.has(w+'s')||(w.endsWith('s')&&tw.has(w.slice(0,-1)));const need=ws.length<=2?ws.length:Math.ceil(ws.length*.6);return ws.filter(has).length>=need}
 function follow(name,on){
   name=String(name||'').trim().slice(0,80);if(!name)return;const now=Date.now();
   if(on)follows[name]={at:now,until:now+FOLLOW_MS};else{delete follows[name];if(topic==='f:'+name)topic='all'}
@@ -830,7 +859,7 @@ const openUrl=u=>{const v=safe(u);if(v)window.open(v,'_blank','noopener')};
 function trow(small,title,sub,fn){const b=el('button','trow');b.type='button';if(small)b.append(el('small','',small));b.append(el('b','',title||''));if(sub)b.append(el('span','',sub));b.onclick=fn;return b}
 function badgeRow(badge,note,title,sub,fn){const b=trow('',title,sub,fn),sm=el('small');sm.append(el('span','badge',badge));if(note)sm.append(document.createTextNode(note));b.prepend(sm);return b}
 function sec(title,nodes){const x=el('section','sec');x.append(el('h3','',title));(nodes||[]).forEach(n=>n&&x.append(n));return x}
-const exCards=()=>cards.filter(c=>c.explore&&!(marks[c.id]||{}).hide);
+const exCards=()=>cards.filter(c=>c.explore&&!(marks[c.id]||{}).hide).sort((a,b)=>(!!(marks[a.id]||{}).seen-!!(marks[b.id]||{}).seen)||((b.sort||0)-(a.sort||0)));
 const personRow=pr=>trow(pr.role||'',pr.name,pr.why,()=>openUrl(pr.url));
 function topicRow(t){const r=el('div','trow f'),d=el('div'),on=following(t.name);d.append(el('b','',t.name));if(t.why)d.append(el('span','',t.why));
   const fb=el('button','fbtn'+(on?' on':''),on?'Following':'Follow');fb.type='button';fb.onclick=e=>{e.stopPropagation();follow(t.name,!on)};r.append(d,fb);return r}
@@ -940,8 +969,8 @@ function render(){
     if(jumpTo){const t=document.querySelector(sel(jumpTo));if(t)t.scrollIntoView({block:'center'})}
   }
   const top=$('top5');top.replaceChildren();
-  base.filter(c=>c.top&&c.day===(base[0]||{}).day).slice(0,5).forEach(c=>{const b=el('button','row');b.append(el('small','',(TOPICS[c.topic]||['AI'])[0]+' · '+(c.src||'')),el('b','',c.hook||''));b.onclick=()=>{const t=document.querySelector(sel(c.id));if(t)t.scrollIntoView({block:'center',behavior:'smooth'})};top.append(b)});
-  if(base.length)$('stamp').textContent='Latest: '+dayShort(base[0].day);
+  const mday=(base.find(c=>!c.explore)||{}).day;base.filter(c=>c.top&&!c.explore&&c.day===mday).slice(0,5).forEach(c=>{const b=el('button','row');b.append(el('small','',(TOPICS[c.topic]||['AI'])[0]+' · '+(c.src||'')),el('b','',c.hook||''));b.onclick=()=>{const t=document.querySelector(sel(c.id));if(t)t.scrollIntoView({block:'center',behavior:'smooth'})};top.append(b)});
+  if(mday)$('stamp').textContent='Latest: '+dayShort(mday);
 }
 function mark(c,change,quiet){
   const prev=marks[c.id]||{},ts=Object.assign({},prev.ts||{}),now=Date.now();
@@ -953,15 +982,18 @@ function mark(c,change,quiet){
 }
 function saveAll(){store('ms-marks',marks);store('ms-queue',queue.slice(-500))}
 let flushing=false;
+let inFlight=new Set();
 async function flush(){
   const p=getPass();if(!p||!queue.length||flushing)return;flushing=true;
-  const rows=queue.slice(0,300);
-  try{const j=await raw({action:'marks',pass:p,rows});if(j&&j.ok){queue=queue.slice(rows.length);saveAll()}}catch(e){}
+  const rows=queue.slice(0,300);inFlight=new Set(rows);
+  try{const j=await raw({action:'marks',pass:p,rows});if(j&&j.ok){queue=queue.filter(r=>!inFlight.has(r));saveAll()}}catch(e){}
+  inFlight=new Set();
   flushing=false;if(queue.length&&getPass())flushTimer=setTimeout(flush,15000);
 }
 function beacon(){
   const p=getPass();
-  if(p&&queue.length&&navigator.sendBeacon){const rows=queue.slice(0,300);try{if(navigator.sendBeacon(API,JSON.stringify({action:'marks',pass:p,rows})))queue=queue.slice(rows.length)}catch(e){}}
+  const rows=queue.filter(r=>!inFlight.has(r)).slice(0,300);
+  if(p&&rows.length&&navigator.sendBeacon){try{if(navigator.sendBeacon(API,JSON.stringify({action:'marks',pass:p,rows}))){const sent=new Set(rows);queue=queue.filter(r=>!sent.has(r))}}catch(e){}}
   saveAll();
 }
 function navs(){
@@ -994,12 +1026,13 @@ addEventListener('pagehide',()=>{const now=performance.now();vis.forEach((t,id)=
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')beacon();else{flush();if(Date.now()-cardsAt>6e5)loadCards(false);if(Date.now()-pulledAt>3e5){loadExtra();pullState()}}});
 navs();chips();
 (async()=>{
-  marks=load('ms-marks',{})||{};threads=load('ms-threads',{})||{};deck=load('ms-deck',{})||{};queue=load('ms-queue',[])||[];follows=load('ms-follow',{})||{};chips();
+  marks=load('ms-marks',{})||{};threads=load('ms-threads',{})||{};fills=load('ms-fills',{})||{};deck=load('ms-deck',{})||{};queue=load('ms-queue',[])||[];follows=load('ms-follow',{})||{};chips();
   extra=(load('ms-extra',[])||[]).filter(c=>c&&c.id&&(Date.now()-(c.lookAt||0)<KEEP_MS||(marks[c.id]||{}).save));
   marksLoaded=true;
   await loadCards(true);
   const keep=new Set(cards.map(c=>c.id));for(const id in marks)if(!keep.has(id)&&!marks[id].save&&Date.now()-new Date(marks[id].at||0)>30*864e5)delete marks[id];
   render();drawPend();loadExtra();flush();pullState();loadExplore();
+  setTimeout(prefetchFills,2500);
 })();
 </script>
 </body>
