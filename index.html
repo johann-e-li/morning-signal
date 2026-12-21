@@ -355,7 +355,7 @@ const I={
 /* Ranking weights: a weighted sum over predicted actions, as in X's open-sourced For You ranker. */
 const W={like:.5,save:20,open:11,explain:10,dwell:.5,skip:-.5,hide:0};
 const PRIOR={like:.15,save:.05,open:.15,explain:.1,dwell:.4,skip:.3,hide:.02};
-const ACTS=Object.keys(W),SYNC=['like','save','open','explain','dwell','skip','hide'],PIN_MS=864e5,KEEP_MS=14*864e5,HALF_MS=3*864e5,FOLLOW_MS=3*864e5;
+const ACTS=Object.keys(W),SYNC=['like','save','open','explain','dwell','skip','hide','seen'],PIN_MS=864e5,KEEP_MS=14*864e5,HALF_MS=3*864e5,FOLLOW_MS=3*864e5;
 let base=[],extra=[],cards=[],marks={},threads={},deck={},queue=[],pend=[],order=[],orderKey='',view='home',mode='foryou',topic='all',query='',loaded=false,marksLoaded=false,failed='';
 const thOpen=new Set(),expOpen=new Set(),techAt=new Set(),opened=new Set(),filling=new Set(),asking={},deckBusy={},deckErr={},deckPos={},slideDir={},startAt={},menuOpen={id:null},vis=new Map(),playing=new Set();let saveTimer=0,flushTimer=0;
 const ytId=u=>{const m=/^https:\/\/(?:www\.|m\.)?youtube\.com\/watch\?v=([\w-]{6,})/.exec(u)||/^https:\/\/youtu\.be\/([\w-]{6,})/.exec(u);return m?m[1]:null};
@@ -657,7 +657,7 @@ async function geminiRundown(url,status){
       try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/interactions',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({model:GEM_MODELS[m],input:[{type:'text',text:prompt},{type:'video',uri:url}]})})}
       catch(e){throw new Error('Could not reach Gemini. Check your connection.')}
       let j={};try{j=await r.json()}catch(e){}
-      if(r.ok){const t=gemText(j);if(t)return t;last='Gemini sent back no text for this video.';break}
+      if(r.ok){const t=gemText(j),stamps=(t.match(/\b\d{1,2}:\d{2}\b/g)||[]).length;if(t&&stamps>=3)return t;last=t?'Gemini could not watch this video.':'Gemini sent back no text for this video.';break}
       const msg=(j.error&&j.error.message)||('Gemini error '+r.status);last=msg;
       if((r.status===400&&/api key|key not valid|invalid key/i.test(msg))||r.status===401||r.status===403){try{localStorage.removeItem('ms-gemini')}catch(e){}throw new Error('Gemini did not accept the key. Tap Transcript again to paste it again.')}
       if(r.status===404||/not found|not supported|unknown model/i.test(msg))break;
@@ -717,17 +717,31 @@ async function doLook(topicText){
     if(view!=='home'){view='home';navs()}
     topic='all';chips();render();window.scrollTo({top:0,behavior:'smooth'});
     fillNow(got.map(c=>c.id));
-  }catch(e){job.state='err';job.err=e.message;drawPend()}
+  }catch(e){job.state='err';job.err=e.message;drawPend();
+    const before=extra.length;setTimeout(async()=>{await loadExtra();if(extra.length>before){pend=pend.filter(x=>x!==job);drawPend()}},5000)}
 }
 async function loadExtra(){
   if(!getPass())return;
   try{const j=await call('extra'),got=j.cards||[],mine=new Map(extra.map(c=>[c.id,c]));
     for(const c of got){const o=mine.get(c.id);mine.set(c.id,o&&o.deep&&!c.deep?Object.assign(c,{deep:o.deep,tech:o.tech}):c)}
-    extra=[...mine.values()].filter(c=>Date.now()-(c.lookAt||0)<KEEP_MS);saveExtra();merge();render();
+    extra=[...mine.values()].filter(c=>Date.now()-(c.lookAt||0)<KEEP_MS||(marks[c.id]||{}).save);saveExtra();merge();if(!playing.size)render();
   }catch(e){}
 }
 function merge(){const seen=new Set(),out=[];for(const c of extra.concat(base)){if(!c||!c.id||seen.has(c.id))continue;seen.add(c.id);out.push(c)}cards=out.sort((a,b)=>((b.lookAt||0)-(a.lookAt||0))||((b.sort||0)-(a.sort||0)))}
 const saveExtra=()=>store('ms-extra',extra.slice(0,100));
+let cardsAt=0;
+async function loadCards(first){
+  cardsAt=Date.now();
+  try{
+    const r=await fetch('cards.json?t='+Date.now(),{cache:'no-store'});
+    if(!r.ok)throw new Error(r.status);
+    const list=await r.json(),next=(Array.isArray(list)?list:[]).filter(c=>c&&c.id).sort((a,b)=>(b.sort||0)-(a.sort||0));
+    const changed=next.map(c=>c.id+(c.deep?'+':'')).join('|')!==base.map(c=>c.id+(c.deep?'+':'')).join('|');
+    base=next;loaded=true;failed='';
+    if(!first&&changed){merge();if(!playing.size){if(window.scrollY<300)orderKey='';render()}}
+  }catch(e){if(first)failed='The feed could not load. Pull down to refresh, or try again in a minute.'}
+  if(first)merge();
+}
 const saveThreads=()=>store('ms-threads',threads);
 
 /* ---------- One brain: what you did on any device shows up on every device ---------- */
@@ -901,6 +915,9 @@ function render(){
   }else{
     const frag=document.createDocumentFragment();
     if(failed)frag.append(note('Showing a saved copy',failed));
+    const ny=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hour12:false}).formatToParts(new Date()).reduce((o,x)=>(o[x.type]=x.value,o),{});
+    const today=ny.year+'-'+ny.month+'-'+ny.day,newest=(base.find(c=>!c.explore)||{}).day;
+    if(view==='home'&&loaded&&newest&&newest<today&&Number(ny.hour)>=6&&Number(ny.hour)<23&&!(Number(ny.hour)===6&&new Date().getMinutes()<30))frag.append(note("Today's posts are late","The morning run has not finished yet. The backup run takes over by 7:00 AM. Below is yesterday's feed."));
     for(const c of list){
       if(c==='__caught__'){const d=el('div','caught');d.append(el('b','','You are all caught up'),document.createTextNode('Everything below you have already seen.'));frag.append(d)}
       else frag.append(post(c));
@@ -960,20 +977,13 @@ $('q').addEventListener('input',e=>{query=e.target.value;render()});
 $('exq').addEventListener('input',e=>{query=e.target.value;render()});
 document.addEventListener('click',()=>{if(menuOpen.id){menuOpen.id=null;render()}});
 addEventListener('pagehide',()=>{const now=performance.now();vis.forEach((t,id)=>dwell(id,now-t));vis.clear();beacon()});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')beacon();else{flush();if(Date.now()-pulledAt>3e5){loadExtra();pullState()}}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')beacon();else{flush();if(Date.now()-cardsAt>6e5)loadCards(false);if(Date.now()-pulledAt>3e5){loadExtra();pullState()}}});
 navs();chips();
 (async()=>{
   marks=load('ms-marks',{})||{};threads=load('ms-threads',{})||{};deck=load('ms-deck',{})||{};queue=load('ms-queue',[])||[];follows=load('ms-follow',{})||{};chips();
-  extra=(load('ms-extra',[])||[]).filter(c=>c&&c.id&&Date.now()-(c.lookAt||0)<KEEP_MS);
+  extra=(load('ms-extra',[])||[]).filter(c=>c&&c.id&&(Date.now()-(c.lookAt||0)<KEEP_MS||(marks[c.id]||{}).save));
   marksLoaded=true;
-  try{
-    const r=await fetch('cards.json?t='+Math.floor(Date.now()/600000),{cache:'no-store'});
-    if(!r.ok)throw new Error(r.status);
-    const list=await r.json();
-    base=(Array.isArray(list)?list:[]).filter(c=>c&&c.id).sort((a,b)=>(b.sort||0)-(a.sort||0));
-    loaded=true;
-  }catch(e){failed='The feed could not load. Pull down to refresh, or try again in a minute.'}
-  merge();
+  await loadCards(true);
   const keep=new Set(cards.map(c=>c.id));for(const id in marks)if(!keep.has(id)&&!marks[id].save&&Date.now()-new Date(marks[id].at||0)>30*864e5)delete marks[id];
   render();drawPend();loadExtra();flush();pullState();loadExplore();
 })();

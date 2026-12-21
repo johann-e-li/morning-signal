@@ -17,7 +17,7 @@
   "url": "https://www.youtube.com/watch?v=7pe-6q9Mv0Q",
   "link": "Google’s New AlphaFold Breakthrough Is INSANE…",
   "shared": true,
-  "look": "Videos you shared",
+  "look": "Shared videos",
   "lookAt": 1797826453677,
   "pinUntil": 1797847200000
  },
@@ -55,7 +55,7 @@
   "url": "https://www.youtube.com/watch?v=kYkIdXwW2AE",
   "link": "Yann LeCun’s $1B Bet Against LLMs [Part 1]",
   "shared": true,
-  "look": "Videos you shared",
+  "look": "Shared videos",
   "lookAt": 1797826453676,
   "pinUntil": 1797847200000
  },
@@ -93,7 +93,7 @@
   "url": "https://www.youtube.com/watch?v=7GZkLqD6qJg",
   "link": "Astra-6.3, Model 7, and Hyper-Acceleration",
   "shared": true,
-  "look": "Videos you shared",
+  "look": "Shared videos",
   "lookAt": 1797826453675,
   "pinUntil": 1797847200000
  },
@@ -132,7 +132,7 @@
   "url": "https://www.youtube.com/watch?v=w073xC1JBos",
   "link": "Machine Learning Explained in 27 Minutes",
   "shared": true,
-  "look": "Videos you shared",
+  "look": "Shared videos",
   "lookAt": 1797826453674,
   "pinUntil": 1797847200000
  },
@@ -170,7 +170,7 @@
   "url": "https://www.youtube.com/watch?v=KDKuD0tMPPg",
   "link": "DeepSeek Is About To Crack Recursive Self-Improvement",
   "shared": true,
-  "look": "Videos you shared",
+  "look": "Shared videos",
   "lookAt": 1797826453673,
   "pinUntil": 1797847200000
  },
@@ -209,7 +209,7 @@
   "url": "https://www.youtube.com/watch?v=mxYLrubioZI",
   "link": "How to Replace Your Subscriptions with a Raspberry Pi",
   "shared": true,
-  "look": "Videos you shared",
+  "look": "Shared videos",
   "lookAt": 1797826453672,
   "pinUntil": 1797847200000
  },
@@ -247,7 +247,7 @@
   "url": "https://www.youtube.com/watch?v=b6EkiVFE0e8",
   "link": "LLMs Were Supposed to Hit a Wall. Why Didn’t They?",
   "shared": true,
-  "look": "Videos you shared",
+  "look": "Shared videos",
   "lookAt": 1797826453671,
   "pinUntil": 1797847200000
  },
@@ -369,10 +369,10 @@
   "body": "The plan: a 1.7B text model for reasoning, a SigLIP 2 vision encoder, and a 0.45B action module. A solo attempt at the same recipe Physical Intelligence just raised $1.5B on.",
   "day": "2026-12-20",
   "deep": "Plain words: three parts glued together. One reads, one sees, one moves. Real terms: a Qwen3-1.7B base language model, a SigLIP 2 vision encoder fine-tuned with action losses, and a flow-matching action expert. This is one person's project post, not a result yet.",
-  "dom": "x.com · from your feed",
+  "dom": "x.com",
   "fun": true,
   "good": "proof a small version of a robot model is within one person's reach.",
-  "hook": "Someone on your timeline is rebuilding a small π1 from open parts.",
+  "hook": "One builder on X is rebuilding a small π1 from open parts.",
   "kind": "news",
   "link": "Post on X",
   "sort": 20261220985,
@@ -501,7 +501,7 @@
  {
   "body": "Remedy Robotics raised US$62M in November, led by DCVC, to fund clinical trials on the way to FDA approval. Forbes Australia listed it among the year's biggest raises.",
   "day": "2026-12-20",
-  "deep": "Plain words: the specialist stays put and the robot at the bedside does the catheter work under their control. Real terms: remote endovascular robotics. From last month, included because it sits right on your surgical robot interest.",
+  "deep": "Plain words: the expert doctor stays put and the robot at the bedside does the catheter work under their control. Real terms: remote endovascular robotics. The raise was announced last month.",
   "dom": "forbes.com.au",
   "fun": false,
   "good": "surgical robotics that is past the demo stage and into trials.",
@@ -615,7 +615,7 @@
   "id": "20261220-gritt"
  },
  {
-  "body": "The extended cut. A shorter clip from the same interview covers how curing disease was his original reason for going into AI. Picked from this week's most watched; I have not watched it for you.",
+  "body": "The extended cut. A shorter clip from the same interview covers how curing disease was his original reason for going into AI. One of this week's most watched; summary from the title and description, not from watching it.",
   "day": "2026-12-20",
   "deep": "A long-form interview, so expect framing and vision more than technical detail.",
   "dom": "youtube.com",
@@ -632,7 +632,7 @@
   "id": "20261220-v-dario"
  },
  {
-  "body": "Titled \"The Apple Test Every Robot Demo Should Pass\". Small channel, 11K views, 5 days old. Picked by title because it fits how you judge demos; I have not watched it.",
+  "body": "Titled \"The Apple Test Every Robot Demo Should Pass\". Small channel, 11K views, 5 days old. Summary from the title, not from watching it.",
   "day": "2026-12-20",
   "deep": "Most robot videos are sped up, cherry-picked or remote-controlled. A simple test task makes that easier to spot.",
   "dom": "youtube.com",
