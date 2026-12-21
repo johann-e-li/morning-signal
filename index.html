@@ -367,7 +367,7 @@ const safe=u=>typeof u==='string'&&u.startsWith('https://')?u:null;
 const dayShort=d=>{const t=new Date(d+'T12:00:00');return isNaN(t)?String(d):t.toLocaleDateString('en-US',{month:'short',day:'numeric'})};
 const ago=ms=>{const s=(Date.now()-ms)/1000;if(s<60)return 'now';if(s<3600)return Math.floor(s/60)+'m';if(s<86400)return Math.floor(s/3600)+'h';return new Date(ms).toLocaleDateString('en-US',{month:'short',day:'numeric'})};
 const rankOf=c=>999-(Number(c.sort)||0)%1000;
-const ageSec=c=>{const t=c.lookAt||new Date(c.day+'T06:00:00').getTime();return isNaN(t)?0:Math.max(0,(Date.now()-t)/1000)};
+const ageSec=c=>{const t=c.lookAt||c.postedAt||new Date(c.day+'T06:00:00').getTime();return isNaN(t)?0:Math.max(0,(Date.now()-t)/1000)};
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||'null');return v==null?d:v}catch(e){return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const getPass=()=>{try{return localStorage.getItem('ms-pass')||''}catch(e){return ''}};
@@ -463,7 +463,7 @@ function post(c){
   const main=el('div');
   if(c.look){const t=el('div','tag asked');t.innerHTML=c.shared?I.like:I.look;t.append(document.createTextNode(c.shared?'You shared this':'You asked: '+c.look));main.append(t)}
   else if(c.top||c.fun){const t=el('div','tag');t.innerHTML=I.pin;t.append(document.createTextNode(c.top?'Top 5 today':'Just cool'));main.append(t)}
-  const meta=el('div','meta');const tm=el('time','','· '+(c.lookAt?ago(c.lookAt):dayShort(c.day)));
+  const meta=el('div','meta');const tm=el('time','','· '+((c.lookAt||c.postedAt)?ago(c.lookAt||c.postedAt):dayShort(c.day)));
   meta.append(el('b','',c.src||''),el('span','','@'+String(c.dom||'').split(' ')[0]),tm);main.append(meta);
   const txt=el('p','txt');txt.append(document.createTextNode((c.hook||'')+'\n\n'+(c.body||'')));
   if(c.good){txt.append(document.createTextNode('\n\n'));txt.append(el('span','g','Good for: '+c.good))}
@@ -729,7 +729,7 @@ async function loadExtra(){
     extra=[...mine.values()].filter(c=>Date.now()-(c.lookAt||0)<KEEP_MS||(marks[c.id]||{}).save);saveExtra();merge();if(!playing.size)render();
   }catch(e){}
 }
-function merge(){const seen=new Set(),out=[];for(const c of extra.concat(base)){if(!c||!c.id||seen.has(c.id))continue;seen.add(c.id);out.push(c)}cards=out.sort((a,b)=>((b.lookAt||0)-(a.lookAt||0))||((b.sort||0)-(a.sort||0)))}
+function merge(){const seen=new Set(),out=[];for(const c of extra.concat(base)){if(!c||!c.id||seen.has(c.id))continue;seen.add(c.id);out.push(c)}cards=out.sort((a,b)=>((b.lookAt||b.postedAt||0)-(a.lookAt||a.postedAt||0))||((b.sort||0)-(a.sort||0)))}
 const saveExtra=()=>store('ms-extra',extra.slice(0,100));
 let cardsAt=0;
 async function loadCards(first){
