@@ -261,8 +261,8 @@ button.trow:hover{background:rgba(255,255,255,.03)}
 .trow small .badge{display:inline-block;font-size:12px;line-height:16px;font-weight:700;padding:0 8px;border-radius:9999px;border:1px solid var(--pillline);margin-right:6px}
 .trow.f{display:flex;align-items:center;gap:12px}
 .trow.f>div{flex:1;min-width:0}
-.follow{height:32px;padding:0 14px;border-radius:9999px;background:var(--white);color:var(--ink);font-weight:700;font-size:14px;flex:none}
-.follow.on{background:none;color:var(--text);border:1px solid var(--pillline)}
+.fbtn{height:32px;padding:0 14px;border-radius:9999px;background:var(--white);color:var(--ink);font-weight:700;font-size:14px;flex:none}
+.fbtn.on{background:none;color:var(--text);border:1px solid var(--pillline)}
 .debate .q{padding:2px 16px 8px;font-weight:700;font-size:17px;line-height:22px}
 .debate .sides{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 16px 12px}
 .debate .side{border:1px solid var(--line);border-radius:14px;padding:10px 12px;text-align:left}
@@ -353,8 +353,8 @@ const I={
   play:'<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>'
 };
 /* Ranking weights: a weighted sum over predicted actions, as in X's open-sourced For You ranker. */
-const W={like:.5,save:20,open:11,explain:10,dwell:.5,skip:-.5,hide:0};
-const PRIOR={like:.15,save:.05,open:.15,explain:.1,dwell:.4,skip:.3,hide:.02};
+const W={like:.5,save:20,open:11,explain:10,dwell:.5,skip:-.5,hide:0,asked:25};
+const PRIOR={like:.15,save:.05,open:.15,explain:.1,dwell:.4,skip:.3,hide:.02,asked:.02};
 const ACTS=Object.keys(W),SYNC=['like','save','open','explain','dwell','skip','hide','seen'],PIN_MS=864e5,KEEP_MS=14*864e5,HALF_MS=3*864e5,FOLLOW_MS=3*864e5;
 let base=[],extra=[],cards=[],marks={},threads={},deck={},queue=[],pend=[],order=[],orderKey='',view='home',mode='foryou',topic='all',query='',loaded=false,marksLoaded=false,failed='';
 const thOpen=new Set(),expOpen=new Set(),techAt=new Set(),opened=new Set(),filling=new Set(),asking={},deckBusy={},deckErr={},deckPos={},slideDir={},startAt={},menuOpen={id:null},vis=new Map(),playing=new Set();let saveTimer=0,flushTimer=0;
@@ -367,6 +367,7 @@ const safe=u=>typeof u==='string'&&u.startsWith('https://')?u:null;
 const dayShort=d=>{const t=new Date(d+'T12:00:00');return isNaN(t)?String(d):t.toLocaleDateString('en-US',{month:'short',day:'numeric'})};
 const ago=ms=>{const s=(Date.now()-ms)/1000;if(s<60)return 'now';if(s<3600)return Math.floor(s/60)+'m';if(s<86400)return Math.floor(s/3600)+'h';return new Date(ms).toLocaleDateString('en-US',{month:'short',day:'numeric'})};
 const rankOf=c=>999-(Number(c.sort)||0)%1000;
+const tOf=c=>c.lookAt||c.postedAt||c.pubAt||new Date((c.day||'1970-01-01')+'T06:00:00').getTime()||0;   /* when a post appeared, for Latest */
 const ageSec=c=>{const t=c.lookAt||c.postedAt||new Date(c.day+'T06:00:00').getTime();return isNaN(t)?0:Math.max(0,(Date.now()-t)/1000)};
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||'null');return v==null?d:v}catch(e){return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -401,8 +402,10 @@ function askPass(){return new Promise(done=>{
 /* ---------- Ranking ---------- */
 function affinity(){
   const agg={},now=Date.now();
-  for(const id in marks){const m=marks[id];if(!m||id.indexOf('topic:')===0||!(m.seen||m.like||m.save||m.hide||m.open||m.explain))continue;
-    const t=new Date(m.at||0).getTime(),w=isNaN(t)||!t?.25:Math.pow(.5,Math.max(0,now-t)/HALF_MS);   /* an interest's pull halves every 3 days */
+  for(const id in marks){const m0=marks[id];if(!m0||id.indexOf('topic:')===0)continue;
+    const th=threads[id]||[],qAt=th.reduce((x,h)=>Math.max(x,Number(h.at)||0),0),m=th.length?Object.assign({},m0,{asked:true}):m0;   /* asking about a post counts most */
+    if(!(m.seen||m.like||m.save||m.hide||m.open||m.explain||m.asked))continue;
+    const t=Math.max(new Date(m.at||0).getTime()||0,qAt),w=!t?.25:Math.pow(.5,Math.max(0,now-t)/HALF_MS);   /* an interest's pull halves every 3 days */
     for(const key of ['t:'+m.topic,'s:'+m.src,'k:'+m.kind]){const a=agg[key]||(agg[key]={n:0});a.n+=w;for(const x of ACTS)a[x]=(a[x]||0)+(m[x]?w:0)}}
   return agg;
 }
@@ -463,7 +466,7 @@ function post(c){
   const main=el('div');
   if(c.look){const t=el('div','tag asked');t.innerHTML=c.shared?I.like:I.look;t.append(document.createTextNode(c.shared?'You shared this':'You asked: '+c.look));main.append(t)}
   else if(c.top||c.fun){const t=el('div','tag');t.innerHTML=I.pin;t.append(document.createTextNode(c.top?'Top 5 today':'Just cool'));main.append(t)}
-  const meta=el('div','meta');const tm=el('time','','· '+((c.lookAt||c.postedAt)?ago(c.lookAt||c.postedAt):dayShort(c.day)));
+  const meta=el('div','meta'),wAt=c.lookAt||c.postedAt||c.pubAt;const tm=el('time','','· '+(wAt?ago(wAt):dayShort(c.day)));if(wAt)tm.title=new Date(wAt).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
   meta.append(el('b','',c.src||''),el('span','','@'+String(c.dom||'').split(' ')[0]),tm);main.append(meta);
   const txt=el('p','txt');txt.append(document.createTextNode((c.hook||'')+'\n\n'+(c.body||'')));
   if(c.good){txt.append(document.createTextNode('\n\n'));txt.append(el('span','g','Good for: '+c.good))}
@@ -497,10 +500,16 @@ function post(c){
   if(expOpen.has(c.id))main.append(deckBox(c));
   acts.append(g1,g2);main.append(acts);
   if(thOpen.has(c.id))main.append(thread(c));
-  if(menuOpen.id===c.id){const mn=el('div','menu'),b=el('button');b.innerHTML=I.no;b.append(el('span','','Not interested in this post'));b.onclick=e=>{e.stopPropagation();menuOpen.id=null;mark(c,{hide:true})};mn.append(b);p.append(mn)}
-  else{const mb=el('button','more');mb.innerHTML=I.more;mb.setAttribute('aria-label','More');mb.onclick=e=>{e.stopPropagation();menuOpen.id=c.id;render()};p.append(mb)}
+  p.append(menuOpen.id===c.id?menuBox(c):moreBtn(c));
   p.append(av,main);return p;
 }
+/* The ... menu opens, closes and hides a post in place, so a playing video keeps playing. */
+function moreBtn(c){const mb=el('button','more');mb.innerHTML=I.more;mb.setAttribute('aria-label','More');mb.onclick=e=>{e.stopPropagation();openMenu(c)};return mb}
+function menuBox(c){const mn=el('div','menu'),b=el('button');b.innerHTML=I.no;b.append(el('span','','Not interested in this post'));b.onclick=e=>{e.stopPropagation();menuOpen.id=null;hidePost(c)};mn.append(b);return mn}
+function swapMenu(id,open){const p=document.querySelector(sel(id)),c=cards.find(x=>x.id===id);if(!p||!c)return;const old=[...p.children].find(n=>n.classList.contains('more')||n.classList.contains('menu'));if(old)old.replaceWith(open?menuBox(c):moreBtn(c))}
+function openMenu(c){const prev=menuOpen.id;menuOpen.id=c.id;if(prev&&prev!==c.id)swapMenu(prev,false);swapMenu(c.id,true)}
+function closeMenu(){const id=menuOpen.id;menuOpen.id=null;if(id)swapMenu(id,false)}
+function hidePost(c){mark(c,{hide:true},true);playing.delete(c.id);const p=document.querySelector(sel(c.id));if(p)p.remove()}
 
 /* ---------- Explain: a card you can expand into more cards, with ‹ 1 › arrows ---------- */
 const LAB=/^(Simple version|How it works|The full picture|Why people care|Words to know|Short answer|In short):\s*/i;
@@ -729,7 +738,7 @@ async function loadExtra(){
     extra=[...mine.values()].filter(c=>Date.now()-(c.lookAt||0)<KEEP_MS||(marks[c.id]||{}).save);saveExtra();merge();if(!playing.size)render();
   }catch(e){}
 }
-function merge(){const seen=new Set(),out=[];for(const c of extra.concat(base)){if(!c||!c.id||seen.has(c.id))continue;seen.add(c.id);out.push(c)}cards=out.sort((a,b)=>((b.lookAt||b.postedAt||0)-(a.lookAt||a.postedAt||0))||((b.sort||0)-(a.sort||0)))}
+function merge(){const seen=new Set(),out=[];for(const c of extra.concat(base)){if(!c||!c.id||seen.has(c.id))continue;seen.add(c.id);out.push(c)}cards=out.sort((a,b)=>(tOf(b)-tOf(a))||((b.sort||0)-(a.sort||0)))}
 const saveExtra=()=>store('ms-extra',extra.slice(0,100));
 let cardsAt=0;
 async function loadCards(first){
@@ -739,9 +748,10 @@ async function loadCards(first){
     if(!r.ok)throw new Error(r.status);
     const list=await r.json(),next=(Array.isArray(list)?list:[]).filter(c=>c&&c.id).sort((a,b)=>(b.sort||0)-(a.sort||0));
     const changed=next.map(c=>c.id+(c.deep?'+':'')).join('|')!==base.map(c=>c.id+(c.deep?'+':'')).join('|');
-    base=next;loaded=true;failed='';
+    base=next;loaded=true;failed='';if(first||changed)store('ms-cards',next);
     if(!first&&changed){merge();if(!playing.size){if(window.scrollY<300)orderKey='';render()}}
-  }catch(e){if(first)failed='The feed could not load. Pull down to refresh, or try again in a minute.'}
+  }catch(e){if(first){failed='The feed could not load. Pull down to refresh, or try again in a minute.';
+    if(!base.length){const saved=load('ms-cards',[]);if(Array.isArray(saved)&&saved.length){base=saved.filter(c=>c&&c.id);failed='No connection right now. This is the last copy that loaded.'}}}}
   if(first)merge();
 }
 const saveThreads=()=>store('ms-threads',threads);
@@ -762,7 +772,9 @@ async function pullState(){
     const s=sm[id]||{},had=!!marks[id],m=Object.assign({},marks[id]||{}),ts=Object.assign({},m.ts||{});let any=false;
     for(const k of SYNC){const e=s[k],t=e?Number(e.t)||0:0;if(!e||!(t>(ts[k]||0))||queue.some(q=>q.card===id&&q.action===k))continue;ts[k]=t;if(!!m[k]!==!!e.v){m[k]=!!e.v;any=true}}
     if(!had&&!any)continue;
-    if(!had){m.topic=s.topic||'';m.kind=s.kind||'';m.src=s.src||'';m.at=new Date().toISOString()}
+    if(!had){m.topic=s.topic||'';m.kind=s.kind||'';m.src=s.src||''}
+    const newest=Math.max(0,...Object.values(ts).map(Number).filter(x=>x>0));
+    if(newest&&(!had||newest>(new Date(m.at||0).getTime()||0)))m.at=new Date(newest).toISOString();else if(!had)m.at=new Date().toISOString();
     m.ts=ts;marks[id]=m;if(any){changed=true;touched.add(id)}
   }
   const st=j.threads||{};
@@ -821,7 +833,7 @@ function sec(title,nodes){const x=el('section','sec');x.append(el('h3','',title)
 const exCards=()=>cards.filter(c=>c.explore&&!(marks[c.id]||{}).hide);
 const personRow=pr=>trow(pr.role||'',pr.name,pr.why,()=>openUrl(pr.url));
 function topicRow(t){const r=el('div','trow f'),d=el('div'),on=following(t.name);d.append(el('b','',t.name));if(t.why)d.append(el('span','',t.why));
-  const fb=el('button','follow'+(on?' on':''),on?'Following':'Follow');fb.type='button';fb.onclick=e=>{e.stopPropagation();follow(t.name,!on)};r.append(d,fb);return r}
+  const fb=el('button','fbtn'+(on?' on':''),on?'Following':'Follow');fb.type='button';fb.onclick=e=>{e.stopPropagation();follow(t.name,!on)};r.append(d,fb);return r}
 function debateBox(d){const x=el('section','sec debate');x.append(el('h3','','Debate'),el('div','q',d.question||''));const g=el('div','sides');
   (d.sides||[]).slice(0,2).forEach((sd,i)=>{const b=el('button','side');b.type='button';b.append(el('b','',sd.name||''),el('span','',sd.summary||''));b.onclick=()=>openStory('d:'+i);g.append(b)});x.append(g);return x}
 function openStory(id){storyId=id;view='story';navs();render();window.scrollTo(0,0)}
@@ -977,7 +989,7 @@ $('lookX').onclick=closeCompose;$('fab').onclick=openCompose;$('lookBtn').onclic
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{mode=b.dataset.order;document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-selected',String(x===b)));render();window.scrollTo(0,0)});
 $('q').addEventListener('input',e=>{query=e.target.value;render()});
 $('exq').addEventListener('input',e=>{query=e.target.value;render()});
-document.addEventListener('click',()=>{if(menuOpen.id){menuOpen.id=null;render()}});
+document.addEventListener('click',()=>{if(menuOpen.id)closeMenu()});
 addEventListener('pagehide',()=>{const now=performance.now();vis.forEach((t,id)=>dwell(id,now-t));vis.clear();beacon()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')beacon();else{flush();if(Date.now()-cardsAt>6e5)loadCards(false);if(Date.now()-pulledAt>3e5){loadExtra();pullState()}}});
 navs();chips();
