@@ -181,7 +181,20 @@ header{position:sticky;top:0;z-index:5;background:rgba(0,0,0,.65);backdrop-filte
 .tog:hover{background:rgba(231,233,234,.1)}
 .tog.on{background:var(--white);color:var(--ink);border-color:var(--white)}
 .trow{display:flex;gap:8px;flex-wrap:wrap}
-.xpand{margin-top:4px}
+.deep{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:rgb(22,24,28);overflow:hidden}
+.deep .dt{display:block;margin-bottom:6px}
+.deep .rt p{margin-bottom:8px}
+.dbody.in-r{animation:inr .18s ease-out}.dbody.in-l{animation:inl .18s ease-out}
+@keyframes inr{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+@keyframes inl{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
+.dfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;flex-wrap:wrap}
+.dbtns{display:flex;gap:8px;flex-wrap:wrap}
+.dfoot .tog{margin-top:0}
+.pager{display:flex;align-items:center;gap:2px;color:var(--mute);margin-left:auto}
+.pa{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:22px;line-height:1;color:var(--text)}
+.pa:hover{background:rgba(231,233,234,.1)}
+.pa:disabled{opacity:.25;cursor:default;background:none}
+.pn{min-width:14px;text-align:center;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
 .moments{margin-top:10px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .moments b{display:block;padding:8px 12px;border-bottom:1px solid var(--line)}
 .moments button{display:block;width:100%;text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);line-height:20px}
@@ -277,8 +290,8 @@ const I={
 const W={like:.5,save:20,open:11,explain:10,dwell:.5,skip:-.5,hide:0};
 const PRIOR={like:.15,save:.05,open:.15,explain:.1,dwell:.4,skip:.3,hide:.02};
 const ACTS=Object.keys(W),SYNC=['like','save','open','explain','dwell','skip','hide'],PIN_MS=864e5,KEEP_MS=14*864e5;
-let base=[],extra=[],cards=[],marks={},threads={},trans={},queue=[],pend=[],order=[],orderKey='',view='home',mode='foryou',topic='all',query='',loaded=false,marksLoaded=false,failed='';
-const thOpen=new Set(),techOn=new Set(),xOpen=new Set(),trOn=new Set(),filling=new Set(),asking={},trBusy={},startAt={},menuOpen={id:null},vis=new Map(),playing=new Set();let saveTimer=0,flushTimer=0;
+let base=[],extra=[],cards=[],marks={},threads={},deck={},queue=[],pend=[],order=[],orderKey='',view='home',mode='foryou',topic='all',query='',loaded=false,marksLoaded=false,failed='';
+const thOpen=new Set(),expOpen=new Set(),techAt=new Set(),filling=new Set(),asking={},deckBusy={},deckErr={},deckPos={},slideDir={},startAt={},menuOpen={id:null},vis=new Map(),playing=new Set();let saveTimer=0,flushTimer=0;
 const ytId=u=>{const m=/^https:\/\/(?:www\.|m\.)?youtube\.com\/watch\?v=([\w-]{6,})/.exec(u)||/^https:\/\/youtu\.be\/([\w-]{6,})/.exec(u);return m?m[1]:null};
 const xId=u=>{const m=/^https:\/\/(?:x|twitter)\.com\/[^/]+\/status\/(\d+)/.exec(u);return m?m[1]:null};
 let xReady=null;const loadX=()=>xReady||(xReady=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://platform.twitter.com/widgets.js';s.onload=()=>window.twttr&&twttr.ready?twttr.ready(ok):no();s.onerror=no;document.head.append(s)}));
@@ -406,11 +419,12 @@ function post(c){
   const acts=el('div','acts'),g1=el('div','grp'),g2=el('div','grp r');
   const likeB=act('like','like','',m.like,b=>{const v=!(marks[c.id]||{}).like;mark(c,{like:v},true);b.classList.toggle('on',v);b.setAttribute('aria-pressed',String(v))},'Like');
   const n=(threads[c.id]||[]).length;
-  const askB=act('exp ask-b','ask',n?String(n):'Ask',thOpen.has(c.id),()=>{if(!thOpen.has(c.id)){thOpen.add(c.id);redraw(c)}const i=document.getElementById('ask-'+c.id);if(i)i.focus()},'Ask about this post');
-  const exB=act('exp exp-b','exp','Explain',thOpen.has(c.id),()=>{if(thOpen.has(c.id))thOpen.delete(c.id);else{thOpen.add(c.id);mark(c,{explain:true},true);if(c.look&&!c.deep&&!filling.has(c.id))fillNow([c.id])}redraw(c)},'Explain this post');
+  const askB=act('exp ask-b','ask',n?String(n):'Ask',thOpen.has(c.id),()=>{if(thOpen.has(c.id))thOpen.delete(c.id);else thOpen.add(c.id);drawThread(c);const i=document.getElementById('ask-'+c.id);if(i)i.focus()},'Ask about this post');
+  const exB=act('exp exp-b','exp','Explain',expOpen.has(c.id),()=>{if(expOpen.has(c.id))expOpen.delete(c.id);else{expOpen.add(c.id);mark(c,{explain:true},true);if(c.look&&!c.deep&&!filling.has(c.id))fillNow([c.id])}drawDeck(c)},'Explain this post');
   const saveB=act('save','save','',m.save,b=>{const v=!(marks[c.id]||{}).save;mark(c,{save:v},true);b.classList.toggle('on',v);b.setAttribute('aria-pressed',String(v))},'Save');
   g1.append(likeB,askB,exB);g2.append(saveB);
   if(url&&!y){const o=el('a','open');o.href=url;o.target='_blank';o.rel='noopener';o.innerHTML=I.open;o.setAttribute('aria-label','Open the source');o.onclick=()=>mark(c,{open:true},true);g2.append(o)}
+  if(expOpen.has(c.id))main.append(deckBox(c));
   acts.append(g1,g2);main.append(acts);
   if(thOpen.has(c.id))main.append(thread(c));
   if(menuOpen.id===c.id){const mn=el('div','menu'),b=el('button');b.innerHTML=I.no;b.append(el('span','','Not interested in this post'));b.onclick=e=>{e.stopPropagation();menuOpen.id=null;mark(c,{hide:true})};mn.append(b);p.append(mn)}
@@ -418,7 +432,7 @@ function post(c){
   p.append(av,main);return p;
 }
 
-/* ---------- Explain and Ask: one reply thread under the post ---------- */
+/* ---------- Explain: a card you can expand into more cards, with ‹ 1 › arrows ---------- */
 const LAB=/^(Simple version|How it works|The full picture|Why people care|Words to know|Short answer|In short):\s*/i;
 function inline(p,s){String(s).split(/\*\*(.+?)\*\*/g).forEach((x,i)=>{if(i%2)p.append(el('strong','',x));else if(x)p.append(document.createTextNode(x))})}
 function rich(text){const d=el('div','rt');String(text||'').replace(/^#+\s*/gm,'').split(/\n\s*\n/).forEach(para=>{para=para.trim();if(!para)return;const p=el('p');const m=LAB.exec(para);if(m){p.append(el('strong','',m[1]+': '));para=para.slice(m[0].length)}inline(p,para);d.append(p)});return d}
@@ -426,51 +440,123 @@ function splitNext(a){const s=String(a||''),m=/\n?[ \t]*\**Next:?\**:?\s*([^\n]+
 const ava=(t,cls)=>el('div','ra'+(cls?' '+cls:''),t);
 function head(name,sub){const d=el('div','rn');d.append(el('b','',name));if(sub)d.append(el('span','','· '+sub));return d}
 function busy(text){const d=el('div','busy');d.append(el('span','spin sm'),document.createTextNode(text));return d}
+const saveDeck=()=>store('ms-deck',deck);
+const deckOf=c=>[{kind:'explain',title:'Explained',text:c.deep||'',tech:c.tech||''}].concat(deck[c.id]||[]);
+function go(c,d){
+  const n=deckOf(c).length+(deckBusy[c.id]?1:0),cur=deckPos[c.id]||0,p=Math.max(0,Math.min(n-1,cur+d));
+  if(p===cur)return;slideDir[c.id]=d>0?'r':'l';deckPos[c.id]=p;drawDeck(c);
+}
+function deckBox(c){
+  const list=deckOf(c),bz=deckBusy[c.id],n=list.length+(bz?1:0);
+  const pos=Math.min(deckPos[c.id]||0,n-1);deckPos[c.id]=pos;
+  const box=el('div','deep');box.onclick=e=>e.stopPropagation();
+  const slot=bz&&pos===list.length,cur=slot?null:list[pos],tKey=c.id+'|'+pos,tShown=!!(cur&&cur.tech&&techAt.has(tKey));
+  const body=el('div','dbody'+(slideDir[c.id]?' in-'+slideDir[c.id]:''));delete slideDir[c.id];
+  body.append(el('b','dt',slot?bz.title:(tShown?cur.title+', technical':cur.title)));
+  if(slot)body.append(busy(bz.msg));
+  else if(pos===0&&!c.deep){
+    if(c.look&&filling.has(c.id))body.append(busy('Opus 5.5 is writing the explanation'));
+    else if(c.look){body.append(el('div','rt'+(c.fillErr?' err':''),c.fillErr?'The explanation did not come through. '+c.fillErr:'The explanation is not written yet.'));const b=el('button','tog','Write it now');b.onclick=()=>{delete c.fillErr;fillNow([c.id])};body.append(b)}
+    else body.append(el('div','rt','This post has no explanation yet. Tap Ask to ask about it.'));
+  }else{
+    body.append(rich(tShown?cur.tech:cur.text));
+    if(cur.moments&&cur.moments.length){const km=el('div','moments');km.append(el('b','','Key moments'));cur.moments.forEach(mo=>{const b=el('button','');b.append(el('span','ts',mo.t),document.createTextNode(' '+mo.text));b.onclick=()=>playAt(c,mo.s);km.append(b)});body.append(km)}
+  }
+  if(deckErr[c.id]&&!bz)body.append(el('div','rt err',deckErr[c.id]));
+  box.append(body);
+  const foot=el('div','dfoot'),btns=el('div','dbtns');
+  const xb=el('button','tog','Expand');xb.disabled=!!bz||!c.deep;xb.onclick=()=>expandNow(c);btns.append(xb);
+  if(cur&&cur.tech){const tb=el('button','tog'+(tShown?' on':''),tShown?'Simpler':'More technical');tb.onclick=()=>{tShown?techAt.delete(tKey):techAt.add(tKey);drawDeck(c)};btns.append(tb)}
+  if(ytId(c.url||'')&&!(deck[c.id]||[]).some(k=>k.kind==='transcript')){const tr=el('button','tog','Transcript');tr.disabled=!!bz;tr.onclick=()=>getTranscript(c);btns.append(tr)}
+  foot.append(btns);
+  if(n>1){const pg=el('div','pager'),pv=el('button','pa','‹'),nx=el('button','pa','›'),num=el('span','pn',String(pos+1));
+    pv.setAttribute('aria-label','Previous card');nx.setAttribute('aria-label','Next card');num.setAttribute('aria-label','Card '+(pos+1)+' of '+n);
+    pv.disabled=pos===0;nx.disabled=pos>=n-1;pv.onclick=()=>go(c,-1);nx.onclick=()=>go(c,1);pg.append(pv,num,nx);foot.append(pg)}
+  box.append(foot);
+  let x0=null;
+  box.addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});
+  box.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>50)go(c,dx<0?1:-1)},{passive:true});
+  return box;
+}
+function drawDeck(c){
+  const p=document.querySelector(sel(c.id));if(!p)return;
+  const old=p.querySelector('.deep');
+  if(expOpen.has(c.id)){const n=deckBox(c);if(old)old.replaceWith(n);else{const a=p.querySelector('.acts');if(a)a.before(n)}}
+  else if(old)old.remove();
+  const b=p.querySelector('.acts .exp-b');if(b){b.classList.toggle('on',expOpen.has(c.id));b.setAttribute('aria-pressed',String(expOpen.has(c.id)))}
+}
+async function expandNow(c){
+  if(deckBusy[c.id]||!c.deep)return;delete deckErr[c.id];
+  const list=deck[c.id]||(deck[c.id]=[]),level=list.filter(k=>k.kind==='expand').length+1;
+  const title=level===1?'Going deeper':'Going deeper, part '+level;
+  deckBusy[c.id]={title,msg:'Opus 5.5 is going deeper'};deckPos[c.id]=deckOf(c).length;slideDir[c.id]='r';drawDeck(c);
+  const shown=list.map((k,i)=>'Card '+(i+2)+' ('+k.title+'):\n'+k.text).join('\n\n').slice(-3800);
+  const send='Expand on the explanation cards already shown, going one level deeper than the last card. Keep the labeled-paragraph style ("Simple version:", "How it works:", "The full picture:", "Words to know:" as they fit), use the real terms with a few-word definition, give the specifics and numbers the source supports, and do not repeat what earlier cards said. Do not add a Next line.';
+  try{const j=await call('ask',{card:c.id,q:send,post:postText(c).slice(0,5000)+(shown?'\n\nCARDS ALREADY SHOWN AFTER THE FIRST:\n'+shown:''),history:[]});
+    list.push({kind:'expand',title,text:splitNext(j.a||'').text,at:Date.now()});saveDeck();mark(c,{explain:true},true)}
+  catch(e){deckErr[c.id]='Expand did not go through. '+e.message;deckPos[c.id]=Math.max(0,deckOf(c).length-1)}
+  delete deckBusy[c.id];drawDeck(c);
+}
+
+/* ---------- Ask: questions and answers as replies under the post ---------- */
 function qRow(q){const r=el('div','reply'),m=el('div');r.append(ava('J'));m.append(head('You'),el('div','rt',q));r.append(m);return r}
 function aRow(c,h,i){
   const r=el('div','reply'),m=el('div');r.append(ava('C','cl'));m.append(head('Claude','Opus 5.5'));
-  if(h.err){m.append(el('div','rt err','That did not go through. '+h.err));const b=el('button','tog','Try again');b.onclick=()=>{(threads[c.id]||[]).splice(i,1);saveThreads();if(/^Expand: /.test(h.q))doExpand(c,h.q.slice(8));else askNow(c,h.q)};m.append(b)}
+  if(h.err){m.append(el('div','rt err','That did not go through. '+h.err));const b=el('button','tog','Try again');b.onclick=()=>{(threads[c.id]||[]).splice(i,1);saveThreads();askNow(c,h.q)};m.append(b)}
   else{const s=splitNext(h.a);m.append(rich(s.text));if(s.next.length){const f=el('div','follow');s.next.forEach(q=>{const b=el('button','',q);b.onclick=()=>{if(!asking[c.id])askNow(c,q)};f.append(b)});m.append(f)}}
   r.append(m);return r;
 }
 function thread(c){
   const box=el('div','replies');box.onclick=e=>e.stopPropagation();
-  const T=trans[c.id],useT=!!T&&trOn.has(c.id),D=useT?T.deep:c.deep,TC=useT?T.tech:c.tech;
-  const on=techOn.has(c.id)&&!!TC,ex=el('div','reply'),exm=el('div');
-  ex.append(ava('MS','ms'));exm.append(head('Morning Signal',(useT?'From the transcript':'Explained')+(on?', technical':'')));
-  if(D){exm.append(rich(on?TC:D));
-    if(useT&&T.moments&&T.moments.length){const km=el('div','moments');km.append(el('b','','Key moments'));T.moments.forEach(mo=>{const b=el('button','');b.append(el('span','ts',mo.t),document.createTextNode(' '+mo.text));b.onclick=()=>playAt(c,mo.s);km.append(b)});exm.append(km)}
-    if(trBusy[c.id])exm.append(busy(trBusy[c.id]));
-    if(c.trErr&&!trBusy[c.id])exm.append(el('div','rt err','The transcript did not come through. '+c.trErr));
-    const row=el('div','trow');
-    if(ytId(c.url||'')){const tb=el('button','tog'+(useT?' on':''),T?(useT?'Original':'From transcript'):'Transcript');tb.disabled=!!trBusy[c.id];tb.onclick=()=>{if(T){useT?trOn.delete(c.id):trOn.add(c.id);redraw(c)}else getTranscript(c)};row.append(tb)}
-    if(TC){const b=el('button','tog',on?'Back to simple':'More technical');b.onclick=()=>{on?techOn.delete(c.id):techOn.add(c.id);redraw(c)};row.append(b)}
-    const xb=el('button','tog'+(xOpen.has(c.id)?' on':''),'Expand');xb.setAttribute('aria-expanded',String(xOpen.has(c.id)));
-    xb.onclick=()=>{xOpen.has(c.id)?xOpen.delete(c.id):xOpen.add(c.id);redraw(c);const i=document.getElementById('xp-'+c.id);if(i)i.focus({preventScroll:true})};
-    row.append(xb);exm.append(row);if(xOpen.has(c.id))exm.append(expandBox(c))}
-  else if(c.look&&filling.has(c.id))exm.append(busy('Opus 5.5 is writing the explanation'));
-  else if(c.look){exm.append(el('div','rt'+(c.fillErr?' err':''),c.fillErr?'The explanation did not come through. '+c.fillErr:'The explanation is not written yet.'));const b=el('button','tog','Write it now');b.onclick=()=>{delete c.fillErr;fillNow([c.id])};exm.append(b)}
-  else exm.append(el('div','rt','This post has no explanation yet. Ask anything below.'));
-  ex.append(exm);box.append(ex);
   const list=threads[c.id]||[];
   list.forEach((h,i)=>{box.append(qRow(h.q),aRow(c,h,i))});
   if(asking[c.id]){const r=el('div','reply'),rm=el('div');r.append(ava('C','cl'));rm.append(head('Claude','Opus 5.5'),busy('Thinking'));r.append(rm);box.append(qRow(asking[c.id]),r)}
-  const f=el('form','rbox'),inp=el('input'),go=el('button','pill','Reply');
+  const f=el('form','rbox'),inp=el('input'),go2=el('button','pill','Reply');
   inp.type='text';inp.id='ask-'+c.id;inp.placeholder=list.length?'Ask a follow-up':'Ask anything about this post';inp.autocomplete='off';inp.enterKeyHint='send';inp.setAttribute('aria-label','Your question');
-  go.type='submit';go.disabled=!!asking[c.id];
+  go2.type='submit';go2.disabled=!!asking[c.id];
   f.onsubmit=e=>{e.preventDefault();const q=inp.value.trim();if(q&&!asking[c.id])askNow(c,q)};
-  f.append(inp,go);box.append(f);
+  f.append(inp,go2);box.append(f);
   return box;
 }
+function drawThread(c){
+  const p=document.querySelector(sel(c.id));if(!p)return;
+  const old=p.querySelector('.replies'),oi=old&&old.querySelector('input'),val=oi?oi.value:'',had=oi&&document.activeElement===oi;
+  if(thOpen.has(c.id)){const n=thread(c);if(old)old.replaceWith(n);else{const a=p.querySelector('.acts');if(a)a.after(n)}
+    const ni=n.querySelector('input');if(ni&&val&&!asking[c.id])ni.value=val;if(ni&&had)ni.focus({preventScroll:true})}
+  else if(old)old.remove();
+  const b=p.querySelector('.acts .ask-b');if(b){b.classList.toggle('on',thOpen.has(c.id));b.setAttribute('aria-pressed',String(thOpen.has(c.id)));const s=b.querySelector('span'),k=(threads[c.id]||[]).length;if(s)s.textContent=k?String(k):'Ask'}
+}
+function redraw(c){drawDeck(c);drawThread(c)}
+const postText=c=>['Source: '+(c.src||'')+' ('+(c.dom||'')+')','Title: '+(c.link||''),'Link: '+(c.url||''),'Post: '+(c.hook||'')+'\n'+(c.body||''),c.facts?'Source notes: '+c.facts:'',c.deep?'Explanation shown to him:\n'+c.deep:'',c.tech?'Technical explanation shown to him:\n'+c.tech:''].concat((deck[c.id]||[]).filter(k=>k.kind==='transcript').map(k=>'Explanation from the video itself (via Gemini watching it):\n'+k.text)).filter(Boolean).join('\n').slice(0,9000);
+async function askNow(c,q){
+  asking[c.id]=q;thOpen.add(c.id);mark(c,{explain:true},true);
+  queue.push({card:c.id,action:'question',value:q.slice(0,300),topic:c.topic||'',kind:c.kind||'',src:c.src||'',hook:(c.hook||'').slice(0,200),at:Date.now()});
+  drawThread(c);
+  const hist=(threads[c.id]||[]).filter(h=>h.a).slice(-6).map(h=>({q:h.q,a:h.a}));
+  let item;
+  try{const j=await call('ask',{card:c.id,q,post:postText(c),history:hist});item={q,a:j.a||'',at:Date.now()}}
+  catch(e){item={q,err:e.message,at:Date.now()}}
+  (threads[c.id]=threads[c.id]||[]).push(item);delete asking[c.id];saveThreads();drawThread(c);
+}
+async function fillNow(ids){
+  ids=ids.filter(id=>!filling.has(id));if(!ids.length)return;
+  ids.forEach(id=>filling.add(id));
+  const mine=()=>ids.map(id=>cards.find(x=>x.id===id)).filter(Boolean);
+  mine().forEach(drawDeck);
+  try{const j=await call('fill',{ids}),f=j.fills||{};
+    for(const c of extra){const r=f[c.id];if(!r)continue;if(r.error)c.fillErr=r.error;else{c.deep=r.deep;c.tech=r.tech;delete c.fillErr}}}
+  catch(e){mine().forEach(c=>{c.fillErr=e.message})}
+  ids.forEach(id=>filling.delete(id));saveExtra();mine().forEach(drawDeck);
+}
 
-/* ---------- Transcript: Gemini watches the video (Google's official YouTube-link feature), Opus 5.5 writes Explain from it ---------- */
+/* ---------- Transcript: Gemini watches the video (Google's official YouTube-link feature), Opus 5.5 writes a card from it ---------- */
 const GEM_MODEL='gemini-3.8-flash';
 const getGem=()=>{try{return localStorage.getItem('ms-gemini')||''}catch(e){return ''}};
 function askGem(){return new Promise(done=>{
-  const s=el('div','sheet'),f=el('form'),inp=el('input'),err=el('div','err'),row=el('div','row2'),no=el('button','ghost','Cancel'),go=el('button','pill','Save');
+  const s=el('div','sheet'),f=el('form'),inp=el('input'),err=el('div','err'),row=el('div','row2'),no=el('button','ghost','Cancel'),ok=el('button','pill','Save');
   f.append(el('h3','','Paste your Gemini API key'),el('p','','From aistudio.google.com/apikey. It stays on this device and is only sent to Google.'));
-  inp.type='password';inp.autocomplete='off';inp.placeholder='Gemini API key';inp.setAttribute('aria-label','Gemini API key');no.type='button';go.type='submit';
-  row.append(no,go);f.append(inp,err,row);s.append(f);document.body.append(s);setTimeout(()=>inp.focus(),60);
+  inp.type='password';inp.autocomplete='off';inp.placeholder='Gemini API key';inp.setAttribute('aria-label','Gemini API key');no.type='button';ok.type='submit';
+  row.append(no,ok);f.append(inp,err,row);s.append(f);document.body.append(s);setTimeout(()=>inp.focus(),60);
   const end=v=>{s.remove();done(v)};
   no.onclick=()=>end(false);s.onclick=e=>{if(e.target===s)end(false)};
   f.onsubmit=e=>{e.preventDefault();const v=inp.value.trim();if(!v){err.textContent='Paste the key first.';return}try{localStorage.setItem('ms-gemini',v)}catch(x){}end(true)};
@@ -489,26 +575,27 @@ async function geminiRundown(url){
   try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/interactions',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({model:GEM_MODEL,input:[{type:'text',text:prompt},{type:'video',uri:url}]})})}
   catch(e){throw new Error('Could not reach Gemini. Check your connection.')}
   let j={};try{j=await r.json()}catch(e){}
-  if(!r.ok){const msg=(j.error&&j.error.message)||('Gemini error '+r.status);if(r.status===400&&/key/i.test(msg)||r.status===401||r.status===403){try{localStorage.removeItem('ms-gemini')}catch(e){}throw new Error('Gemini did not accept the key. Try again to paste it again.')}throw new Error(msg)}
+  if(!r.ok){const msg=(j.error&&j.error.message)||('Gemini error '+r.status);if((r.status===400&&/key/i.test(msg))||r.status===401||r.status===403){try{localStorage.removeItem('ms-gemini')}catch(e){}throw new Error('Gemini did not accept the key. Tap Transcript again to paste it again.')}throw new Error(msg)}
   const t=gemText(j);if(!t)throw new Error('Gemini sent back no text for this video.');
   return t;
 }
 async function getTranscript(c){
-  if(trBusy[c.id])return;delete c.trErr;thOpen.add(c.id);
-  const done=r=>{trans[c.id]={deep:r.deep||'',tech:r.tech||'',moments:r.moments||[],at:Date.now()};store('ms-trans',trans);trOn.add(c.id)};
+  if(deckBusy[c.id])return;delete deckErr[c.id];expOpen.add(c.id);
+  const list=deck[c.id]||(deck[c.id]=[]);
+  const step=msg=>{deckBusy[c.id]={title:'From the transcript',msg};drawDeck(c)};
+  deckPos[c.id]=deckOf(c).length;slideDir[c.id]='r';step('Checking for a saved transcript');
   try{
-    trBusy[c.id]='Checking for a saved transcript';redraw(c);
     let r=null;
     try{r=await call('transcript',{card:c.id,url:c.url,post:postText(c)})}catch(e){if(!/Paste the transcript first/i.test(e.message))throw e}
     if(!r){
-      trBusy[c.id]='Gemini is watching the video. Long videos can take a minute or two';redraw(c);
+      step('Gemini is watching the video. Long videos can take a minute or two');
       const rundown=await geminiRundown(c.url);
-      trBusy[c.id]='Opus 5.5 is writing the explanation from it';redraw(c);
+      step('Opus 5.5 is writing the card from it');
       r=await call('transcript',{card:c.id,url:c.url,post:postText(c),transcript:rundown});
     }
-    done(r);mark(c,{explain:true},true);
-  }catch(e){c.trErr=e.message}
-  delete trBusy[c.id];redraw(c);
+    list.push({kind:'transcript',title:'From the transcript',text:r.deep||'',tech:r.tech||'',moments:r.moments||[],at:Date.now()});saveDeck();mark(c,{explain:true},true);
+  }catch(e){deckErr[c.id]='The transcript did not come through. '+e.message;deckPos[c.id]=Math.max(0,deckOf(c).length-1)}
+  delete deckBusy[c.id];drawDeck(c);
 }
 function playAt(c,sec){
   const y=ytId(c.url||'');if(!y)return;const p=document.querySelector(sel(c.id));if(!p)return;
@@ -517,52 +604,6 @@ function playAt(c,sec){
   let f=p.querySelector('.card.player iframe');
   if(f)f.src=src;else{const st=p.querySelector('.card.player .stage');if(!st)return;f=document.createElement('iframe');f.src=src;f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';f.title=c.link||'Video';st.replaceWith(f)}
   f.scrollIntoView({block:'center',behavior:'smooth'});
-}
-
-/* Expand: steer the explanation your way. Quick picks, or type what to expand on. The answer lands in the thread. */
-const XP=['Go deeper','Simpler','Step by step','With an example','Compare to what came before'];
-function expandBox(c){
-  const box=el('div','xpand'),row=el('div','follow');
-  XP.forEach(t=>{const b=el('button','',t);b.onclick=()=>doExpand(c,t);row.append(b)});
-  const f=el('form','rbox'),inp=el('input'),go=el('button','pill','Expand');
-  inp.type='text';inp.id='xp-'+c.id;inp.placeholder='Expand on… for example, how it was trained';inp.autocomplete='off';inp.enterKeyHint='go';inp.setAttribute('aria-label','What to expand on');go.type='submit';go.disabled=!!asking[c.id];
-  f.onsubmit=e=>{e.preventDefault();const v=inp.value.trim();if(v)doExpand(c,v)};
-  f.append(inp,go);box.append(row,f);return box;
-}
-function doExpand(c,dir){
-  if(asking[c.id])return;xOpen.delete(c.id);
-  askNow(c,'Expand: '+dir,'Expand on the explanation already shown, going further than it did. Direction: '+dir+'. Keep the same labeled-paragraph style ("Simple version:", "How it works:", "The full picture:", "Words to know:" as they fit), use the real terms with a few-word definition, and give the specifics and numbers the source supports.');
-}
-function redraw(c){
-  const p=document.querySelector(sel(c.id));if(!p)return;
-  const old=p.querySelector('.replies'),oi=old&&old.querySelector('input'),val=oi?oi.value:'',had=oi&&document.activeElement===oi;
-  if(thOpen.has(c.id)){const n=thread(c);if(old)old.replaceWith(n);else{const a=p.querySelector('.acts');if(a)a.after(n)}
-    const ni=n.querySelector('input');if(ni&&val&&!asking[c.id]){ni.value=val}if(ni&&had)ni.focus({preventScroll:true})}
-  else if(old)old.remove();
-  const k=(threads[c.id]||[]).length;
-  p.querySelectorAll('.acts .exp').forEach(b=>{b.classList.toggle('on',thOpen.has(c.id));b.setAttribute('aria-pressed',String(thOpen.has(c.id)))});
-  const s=p.querySelector('.acts .ask-b span');if(s)s.textContent=k?String(k):'Ask';
-}
-const postText=c=>['Source: '+(c.src||'')+' ('+(c.dom||'')+')','Title: '+(c.link||''),'Link: '+(c.url||''),'Post: '+(c.hook||'')+'\n'+(c.body||''),c.facts?'Source notes: '+c.facts:'',c.deep?'Explanation shown to him:\n'+c.deep:'',c.tech?'Technical explanation shown to him:\n'+c.tech:'',trans[c.id]?'Explanation from the video itself (via its transcript):\n'+trans[c.id].deep+'\n'+trans[c.id].tech:''].filter(Boolean).join('\n').slice(0,9000);
-async function askNow(c,q,send){
-  asking[c.id]=q;thOpen.add(c.id);mark(c,{explain:true},true);
-  queue.push({card:c.id,action:'question',value:q.slice(0,300),topic:c.topic||'',kind:c.kind||'',src:c.src||'',hook:(c.hook||'').slice(0,200),at:Date.now()});
-  redraw(c);
-  const hist=(threads[c.id]||[]).filter(h=>h.a).slice(-6).map(h=>({q:h.q,a:h.a}));
-  let item;
-  try{const j=await call('ask',{card:c.id,q:send||q,post:postText(c),history:hist});item={q,a:j.a||'',at:Date.now()}}
-  catch(e){item={q,err:e.message,at:Date.now()}}
-  (threads[c.id]=threads[c.id]||[]).push(item);delete asking[c.id];saveThreads();redraw(c);
-}
-async function fillNow(ids){
-  ids=ids.filter(id=>!filling.has(id));if(!ids.length)return;
-  ids.forEach(id=>filling.add(id));
-  const mine=()=>ids.map(id=>cards.find(x=>x.id===id)).filter(Boolean);
-  mine().forEach(redraw);
-  try{const j=await call('fill',{ids}),f=j.fills||{};
-    for(const c of extra){const r=f[c.id];if(!r)continue;if(r.error)c.fillErr=r.error;else{c.deep=r.deep;c.tech=r.tech;delete c.fillErr}}}
-  catch(e){mine().forEach(c=>{c.fillErr=e.message})}
-  ids.forEach(id=>filling.delete(id));saveExtra();mine().forEach(redraw);
 }
 
 /* ---------- Look into: 5 posts on anything, pinned at the top ---------- */
@@ -693,7 +734,7 @@ addEventListener('pagehide',()=>{const now=performance.now();vis.forEach((t,id)=
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')beacon();else flush()});
 navs();chips();
 (async()=>{
-  marks=load('ms-marks',{})||{};threads=load('ms-threads',{})||{};trans=load('ms-trans',{})||{};queue=load('ms-queue',[])||[];
+  marks=load('ms-marks',{})||{};threads=load('ms-threads',{})||{};deck=load('ms-deck',{})||{};queue=load('ms-queue',[])||[];
   extra=(load('ms-extra',[])||[]).filter(c=>c&&c.id&&Date.now()-(c.lookAt||0)<KEEP_MS);
   marksLoaded=true;
   try{
