@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Morning Signal</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -112,6 +112,10 @@ header{position:sticky;top:0;z-index:5;background:rgba(0,0,0,.65);backdrop-filte
     <button role="tab" data-order="foryou" aria-selected="true"><b>For you</b><i></i></button>
     <button role="tab" data-order="latest" aria-selected="false"><b>Latest</b><i></i></button>
   </div>
+  <div class="exhead" id="exhead">
+    <div class="exq"><label><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="exq" type="search" placeholder="Search Morning Signal" autocomplete="off" enterkeyhint="search" aria-label="Search posts"></label></div>
+    <div class="extabs" id="extabs" role="tablist" aria-label="Explore sections"></div>
+  </div>
 </header>
 <div class="compose" id="compose">
   <i aria-hidden="true">J</i>
@@ -216,6 +220,66 @@ header{position:sticky;top:0;z-index:5;background:rgba(0,0,0,.65);backdrop-filte
 .sk{height:140px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,transparent,rgba(255,255,255,.04),transparent);background-size:200% 100%;animation:sh 1.4s linear infinite}
 @keyframes sh{to{background-position:-200% 0}}
 </style>
+
+<style>
+/* Phone: room for the notch and the home bar, and nothing wider than the screen */
+.shell{overflow-x:clip}
+header{padding-top:env(safe-area-inset-top)}
+.col{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+.compose .bar{flex-wrap:wrap}
+.compose .bar small{flex:1 1 150px}
+.compose .bar span{margin-left:auto}
+.chips button.fol{border-color:var(--accent);color:var(--accent)}
+.chips button.fol[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+/* Explore, laid out like X's: search, tabs, top story, Trending, then sections */
+.exhead{display:none}
+.exhead.on{display:block}
+.exq{padding:8px 16px 4px}
+.exq label{display:flex;align-items:center;gap:12px;height:40px;padding:0 16px;border-radius:9999px;background:var(--field);color:var(--mute);border:1px solid transparent}
+.exq label:focus-within{border-color:var(--accent);background:#000;color:var(--accent)}
+.exq input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font:inherit;font-size:16px}
+.extabs{display:flex;overflow-x:auto;scrollbar-width:none}
+.extabs::-webkit-scrollbar{display:none}
+.extabs button{flex:none;padding:0 14px;height:48px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;color:var(--mute);font-weight:500}
+.extabs button:hover{background:rgba(231,233,234,.1)}
+.extabs button b{font-weight:inherit;margin-top:14px;white-space:nowrap}
+.extabs button i{height:4px;width:100%;min-width:36px;border-radius:9999px;background:transparent}
+.extabs button[aria-selected="true"]{color:var(--text);font-weight:700}
+.extabs button[aria-selected="true"] i{background:var(--accent)}
+.hero{display:block;width:100%;text-align:left;padding:16px;border-bottom:1px solid var(--line)}
+.hero:hover{background:rgba(255,255,255,.03)}
+.hero small{color:var(--mute);font-size:13px}
+.hero h2{margin:4px 0 6px;font-size:23px;line-height:28px;font-weight:800;text-wrap:balance}
+.hero p{margin:0;color:rgb(200,204,206);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.sec{border-bottom:1px solid var(--line);padding-bottom:4px}
+.sec h3{margin:0;padding:12px 16px 4px;font-size:20px;line-height:24px;font-weight:800}
+.trow{display:block;width:100%;text-align:left;padding:10px 16px}
+button.trow:hover{background:rgba(255,255,255,.03)}
+.trow small{display:block;color:var(--mute);font-size:13px;line-height:16px}
+.trow b{display:block;font-weight:700;margin:2px 0}
+.trow span{display:block;color:var(--mute);font-size:14px;line-height:18px}
+.trow small .badge{display:inline-block;font-size:12px;line-height:16px;font-weight:700;padding:0 8px;border-radius:9999px;border:1px solid var(--pillline);margin-right:6px}
+.trow.f{display:flex;align-items:center;gap:12px}
+.trow.f>div{flex:1;min-width:0}
+.follow{height:32px;padding:0 14px;border-radius:9999px;background:var(--white);color:var(--ink);font-weight:700;font-size:14px;flex:none}
+.follow.on{background:none;color:var(--text);border:1px solid var(--pillline)}
+.debate .q{padding:2px 16px 8px;font-weight:700;font-size:17px;line-height:22px}
+.debate .sides{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 16px 12px}
+.debate .side{border:1px solid var(--line);border-radius:14px;padding:10px 12px;text-align:left}
+.debate .side:hover{background:rgba(255,255,255,.03)}
+.debate .side b{display:block;margin-bottom:4px}
+.debate .side span{color:var(--mute);font-size:14px;line-height:18px}
+.story{padding:16px;border-bottom:1px solid var(--line)}
+.story h2{margin:0 0 8px;font-size:23px;line-height:28px;font-weight:800;text-wrap:balance}
+.story .why{color:var(--mute);margin:8px 0 0}
+.story .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.ptitle .bk{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;margin-right:20px}
+.ptitle .bk:hover{background:rgba(231,233,234,.1)}
+.links a{display:block;padding:10px 16px;border-top:1px solid var(--line)}
+.links a small{display:block;color:var(--mute);font-size:13px}
+.links a b{font-weight:600}
+.nfol{display:flex;justify-content:center;margin-top:12px}
+</style>
 <main id="feed"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></main>
 </div>
 
@@ -242,18 +306,20 @@ header{position:sticky;top:0;z-index:5;background:rgba(0,0,0,.65);backdrop-filte
     <p><b>Your look-ups.</b> Posts you ask for with Look into stay pinned at the top for a day.</p>
     <p><b>Your signals.</b> A question counts most, then saving, then playing or opening, then Explain. A like counts least. Not interested hides that one post only.</p>
     <p><b>Fresh beats old.</b> Every 12.5 hours of age costs a post a factor of ten.</p>
+    <p><b>Recent interests win.</b> What you did this week counts more than last week. An interest's pull halves every 3 days.</p>
+    <p><b>Topics you follow.</b> Follow a topic from Explore and its posts get a lift for 3 days.</p>
     <p><b>No pile-ups.</b> Repeat posts from one source are discounted, and the same topic rarely runs three in a row.</p>
     <p><b>Seen once.</b> Posts you already read drop below the line.</p>
   </div>
 </aside>
 
 <style>
-.bnav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;height:53px;background:rgba(0,0,0,.9);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line)}
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;height:calc(53px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:rgba(0,0,0,.9);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line)}
 .bnav button{flex:1;display:grid;place-items:center}
 .bnav svg{width:26.25px;height:26.25px}
 .bnav span{display:none}
 .bnav button[aria-current="page"] svg{stroke-width:2.6}
-.fab{position:fixed;right:16px;bottom:73px;z-index:6;width:56px;height:56px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;box-shadow:rgba(255,255,255,.2) 0 0 15px,rgba(255,255,255,.15) 0 0 3px 1px}
+.fab{position:fixed;right:16px;bottom:calc(73px + env(safe-area-inset-bottom));z-index:6;width:56px;height:56px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;box-shadow:rgba(255,255,255,.2) 0 0 15px,rgba(255,255,255,.15) 0 0 3px 1px}
 .fab svg{width:26px;height:26px;stroke-width:2.2}
 .sheet{position:fixed;inset:0;z-index:20;background:rgba(91,112,131,.4);display:grid;place-items:center;padding:16px}
 .sheet form{width:100%;max-width:420px;background:#000;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:12px}
@@ -273,7 +339,7 @@ header{position:sticky;top:0;z-index:5;background:rgba(0,0,0,.65);backdrop-filte
 /* The script in Johann's Google account. It holds the Claude key; this page only knows its address. Every call needs the passcode, which lives on this device only. */
 const API='https://script.google.com/macros/s/AKfycbwgowb2Xh1LHeCEd0jgwoW2hwTHmS3sXvTUqvQoKPyaSrQSToBc8MF5VgbNRhM4ZEhpUA/exec';
 const TOPICS={all:['For you','#e7e9ea'],med:['Medicine','#ff7b7b'],robo:['Robotics','#ffb648'],silico:['In silico','#5ad6c8'],startup:['Startups','#b99cf6'],models:['Models and tools','#6db7f2']};
-const VIEWS={home:['Home','<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],videos:['Videos','<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>'],papers:['Papers','<path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/>'],saved:['Saved','<path d="M6 4h12v17l-6-4-6 4z"/>']};
+const VIEWS={home:['Home','<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],explore:['Explore','<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'],videos:['Videos','<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>'],papers:['Papers','<path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/>'],saved:['Saved','<path d="M6 4h12v17l-6-4-6 4z"/>']};
 const I={
   like:'<svg viewBox="0 0 24 24"><path d="M12 20.5S4 15.6 4 9.8A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 8 2.2c0 5.8-8 10.7-8 10.7z"/></svg>',
   save:'<svg viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></svg>',
@@ -289,7 +355,7 @@ const I={
 /* Ranking weights: a weighted sum over predicted actions, as in X's open-sourced For You ranker. */
 const W={like:.5,save:20,open:11,explain:10,dwell:.5,skip:-.5,hide:0};
 const PRIOR={like:.15,save:.05,open:.15,explain:.1,dwell:.4,skip:.3,hide:.02};
-const ACTS=Object.keys(W),SYNC=['like','save','open','explain','dwell','skip','hide'],PIN_MS=864e5,KEEP_MS=14*864e5;
+const ACTS=Object.keys(W),SYNC=['like','save','open','explain','dwell','skip','hide'],PIN_MS=864e5,KEEP_MS=14*864e5,HALF_MS=3*864e5,FOLLOW_MS=3*864e5;
 let base=[],extra=[],cards=[],marks={},threads={},deck={},queue=[],pend=[],order=[],orderKey='',view='home',mode='foryou',topic='all',query='',loaded=false,marksLoaded=false,failed='';
 const thOpen=new Set(),expOpen=new Set(),techAt=new Set(),opened=new Set(),filling=new Set(),asking={},deckBusy={},deckErr={},deckPos={},slideDir={},startAt={},menuOpen={id:null},vis=new Map(),playing=new Set();let saveTimer=0,flushTimer=0;
 const ytId=u=>{const m=/^https:\/\/(?:www\.|m\.)?youtube\.com\/watch\?v=([\w-]{6,})/.exec(u)||/^https:\/\/youtu\.be\/([\w-]{6,})/.exec(u);return m?m[1]:null};
@@ -334,9 +400,10 @@ function askPass(){return new Promise(done=>{
 
 /* ---------- Ranking ---------- */
 function affinity(){
-  const agg={};
-  for(const id in marks){const m=marks[id];if(!m||!(m.seen||m.like||m.save||m.hide||m.open||m.explain))continue;
-    for(const key of ['t:'+m.topic,'s:'+m.src,'k:'+m.kind]){const a=agg[key]||(agg[key]={n:0});a.n++;for(const x of ACTS)a[x]=(a[x]||0)+(m[x]?1:0)}}
+  const agg={},now=Date.now();
+  for(const id in marks){const m=marks[id];if(!m||id.indexOf('topic:')===0||!(m.seen||m.like||m.save||m.hide||m.open||m.explain))continue;
+    const t=new Date(m.at||0).getTime(),w=isNaN(t)||!t?.25:Math.pow(.5,Math.max(0,now-t)/HALF_MS);   /* an interest's pull halves every 3 days */
+    for(const key of ['t:'+m.topic,'s:'+m.src,'k:'+m.kind]){const a=agg[key]||(agg[key]={n:0});a.n+=w;for(const x of ACTS)a[x]=(a[x]||0)+(m[x]?w:0)}}
   return agg;
 }
 function personal(c,agg){
@@ -346,12 +413,13 @@ function personal(c,agg){
 }
 const pinnedNow=c=>c.pinUntil?Date.now()<c.pinUntil:!!c.look&&Date.now()-(c.lookAt||0)<PIN_MS;
 function rankFeed(){
-  const agg=affinity(),pool=[];
+  const agg=affinity(),pool=[],fol=activeFollows().map(([n])=>n);
   const pins=cards.filter(c=>pinnedNow(c)&&!(marks[c.id]||{}).hide).sort((a,b)=>((b.lookAt||0)-(a.lookAt||0))||((b.sort||0)-(a.sort||0)));
   for(const c of cards){const m=marks[c.id]||{};if(m.hide||pinnedNow(c))continue;
     const hot=Math.log10(Math.max(1000/Math.max(rankOf(c),1),1))-ageSec(c)/45000;          /* Reddit hot: log weight minus age/45000 */
     const fresh=agg['s:'+c.src]?0:.15;                                                    /* new-source boost */
-    pool.push({c,seen:!!m.seen,s:hot+.15*personal(c,agg)+fresh});
+    const boost=fol.some(n=>matchesFollow(c,n))?.6:0;                                     /* topics you follow for 3 days */
+    pool.push({c,seen:!!m.seen,s:hot+.15*personal(c,agg)+fresh+boost});
   }
   const pick=list=>{const out=[],count={};let left=list.slice();
     while(left.length){let best=-1,bv=-Infinity;const p1=out[out.length-1],p2=out[out.length-2];
@@ -371,7 +439,9 @@ function listNow(){
   const q=query.trim().toLowerCase();
   const keep=c=>{
     if((marks[c.id]||{}).hide)return false;
-    if(topic!=='all'&&c.topic!==topic)return false;
+    if(c.explore&&view!=='saved'&&!q)return false;
+    if(topic.indexOf('f:')===0){if(!matchesFollow(c,topic.slice(2)))return false}
+    else if(topic!=='all'&&c.topic!==topic)return false;
     if(view==='videos'&&c.kind!=='video')return false;
     if(view==='papers'&&c.kind!=='paper')return false;
     if(view==='saved'&&!(marks[c.id]&&marks[c.id].save))return false;
@@ -669,6 +739,10 @@ async function pullState(){
   let changed=false;const touched=new Set();
   const sm=j.marks||{};
   for(const id in sm){
+    if(id.indexOf('topic:')===0){const e=(sm[id]||{}).follow,name=id.slice(6),f=follows[name],t=e?Number(e.t)||0:0;
+      if(e&&e.v&&t+FOLLOW_MS>Date.now()&&(!f||f.at<t)){follows[name]={at:t,until:t+FOLLOW_MS};changed=true}
+      else if(e&&!e.v&&f&&f.at<t){delete follows[name];changed=true}
+      continue}
     const s=sm[id]||{},had=!!marks[id],m=Object.assign({},marks[id]||{}),ts=Object.assign({},m.ts||{});let any=false;
     for(const k of SYNC){const e=s[k],t=e?Number(e.t)||0:0;if(!e||!(t>(ts[k]||0))||queue.some(q=>q.card===id&&q.action===k))continue;ts[k]=t;if(!!m[k]!==!!e.v){m[k]=!!e.v;any=true}}
     if(!had&&!any)continue;
@@ -688,11 +762,100 @@ async function pullState(){
   const sv=j.transcripts||{};
   for(const c of cards){const y=ytId(c.url||''),r=y&&sv[y];if(!r||!r.deep||c.fromTranscript)continue;const list=deck[c.id]||(deck[c.id]=[]);if(list.some(k=>k.kind==='transcript'))continue;
     list.push({kind:'transcript',title:'From the transcript',text:r.deep,tech:r.tech||'',moments:r.moments||[],at:Date.now()});changed=true;touched.add(c.id)}
-  saveAll();if(!changed)return;saveThreads();saveDeck();
+  saveAll();store('ms-follow',follows);if(!changed)return;saveThreads();saveDeck();chips();
   const typing=document.activeElement&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
   if(playing.size||typing){touched.forEach(id=>{const c=cards.find(x=>x.id===id);if(c)redraw(c)});return}
   if(window.scrollY<300)orderKey='';
   render();
+}
+
+/* ---------- Topic feeds: follow a topic for 3 days, like X's pinned custom timelines ---------- */
+let follows={};
+const STOPW=new Set('the and for with from into over about what why how are was its this that new ai'.split(' '));
+const wordsOf=x=>String(x||'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(w=>w.length>2&&!STOPW.has(w));
+const textOf=c=>((c.hook||'')+' '+(c.body||'')+' '+(c.link||'')+' '+(c.src||'')+' '+(c.look||'')).toLowerCase();
+const activeFollows=()=>Object.entries(follows).filter(([n,f])=>f&&f.until>Date.now());
+const following=n=>!!(follows[n]&&follows[n].until>Date.now());
+function matchesFollow(c,name){const ws=wordsOf(name);if(!ws.length)return false;const t=textOf(c);return ws.filter(w=>t.includes(w)).length>=Math.min(2,ws.length)}
+function follow(name,on){
+  name=String(name||'').trim().slice(0,80);if(!name)return;const now=Date.now();
+  if(on)follows[name]={at:now,until:now+FOLLOW_MS};else{delete follows[name];if(topic==='f:'+name)topic='all'}
+  store('ms-follow',follows);
+  queue.push({card:'topic:'+name,action:'follow',value:!!on,topic:'',kind:'',src:'',hook:name,at:now});saveAll();
+  clearTimeout(flushTimer);flushTimer=setTimeout(flush,3000);
+  orderKey='';chips();render();
+}
+
+/* ---------- Explore: Trending in AI, stories, Rising, a debate, people, papers, repos, the week, the clinic ---------- */
+let ex=null,exTab='foryou',storyId='';
+const EXTABS={foryou:'For you',trending:'Trending',papers:'Papers',repos:'Repos',people:'People',calendar:'This week',clinic:'Clinic'};
+async function loadExplore(){
+  try{const r=await fetch('explore.json?t='+Math.floor(Date.now()/600000),{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&typeof j==='object')ex=j}}catch(e){}
+  if(view==='explore'||view==='story')render();
+}
+function exTabsDraw(){
+  const box=$('extabs');box.replaceChildren();
+  for(const k in EXTABS){const b=el('button');b.setAttribute('role','tab');b.setAttribute('aria-selected',String(exTab===k));b.append(el('b','',EXTABS[k]),el('i'));
+    b.onclick=()=>{exTab=k;exTabsDraw();render();window.scrollTo(0,0)};box.append(b)}
+}
+const openUrl=u=>{const v=safe(u);if(v)window.open(v,'_blank','noopener')};
+function trow(small,title,sub,fn){const b=el('button','trow');b.type='button';if(small)b.append(el('small','',small));b.append(el('b','',title||''));if(sub)b.append(el('span','',sub));b.onclick=fn;return b}
+function badgeRow(badge,note,title,sub,fn){const b=trow('',title,sub,fn),sm=el('small');sm.append(el('span','badge',badge));if(note)sm.append(document.createTextNode(note));b.prepend(sm);return b}
+function sec(title,nodes){const x=el('section','sec');x.append(el('h3','',title));(nodes||[]).forEach(n=>n&&x.append(n));return x}
+const exCards=()=>cards.filter(c=>c.explore&&!(marks[c.id]||{}).hide);
+const personRow=pr=>trow(pr.role||'',pr.name,pr.why,()=>openUrl(pr.url));
+function topicRow(t){const r=el('div','trow f'),d=el('div'),on=following(t.name);d.append(el('b','',t.name));if(t.why)d.append(el('span','',t.why));
+  const fb=el('button','follow'+(on?' on':''),on?'Following':'Follow');fb.type='button';fb.onclick=e=>{e.stopPropagation();follow(t.name,!on)};r.append(d,fb);return r}
+function debateBox(d){const x=el('section','sec debate');x.append(el('h3','','Debate'),el('div','q',d.question||''));const g=el('div','sides');
+  (d.sides||[]).slice(0,2).forEach((sd,i)=>{const b=el('button','side');b.type='button';b.append(el('b','',sd.name||''),el('span','',sd.summary||''));b.onclick=()=>openStory('d:'+i);g.append(b)});x.append(g);return x}
+function openStory(id){storyId=id;view='story';navs();render();window.scrollTo(0,0)}
+function storyOf(id){const E=ex||{},k=id.slice(0,1),i=Number(id.slice(2));
+  if(k==='s')return (E.stories||[])[i];if(k==='r')return (E.rising||[])[i];
+  if(k==='d'){const d=E.debate||{},sd=(d.sides||[])[i];return sd&&{title:sd.name,summary:sd.summary,why:d.question,links:sd.links,ids:sd.ids}}
+  return null}
+function renderStory(frag){
+  const st=storyOf(storyId||'');
+  if(!st){frag.append(note('This story is gone','Explore refreshed since you opened it.'));return}
+  const box=el('div','story');box.append(el('h2','',st.title||''),rich(st.summary||''));if(st.why)box.append(el('p','why',st.why));
+  const btns=el('div','btns'),add=el('button','pill','Add 5 to For You'),on=following(st.title),fb=el('button','ghost',on?'Following for 3 days':'Follow for 3 days');
+  add.type=fb.type='button';add.onclick=()=>{view='home';navs();doLook(st.title)};fb.onclick=()=>follow(st.title,!on);btns.append(add,fb);box.append(btns);frag.append(box);
+  const byId=new Map(cards.map(c=>[c.id,c]));(st.ids||[]).map(i=>byId.get(i)).filter(Boolean).forEach(c=>frag.append(post(c)));
+  const links=(st.links||[]).filter(x=>x&&safe(x.url));
+  if(links.length){const l=el('section','sec links');l.append(el('h3','','Sources'));links.forEach(x=>{const a=el('a');a.href=safe(x.url);a.target='_blank';a.rel='noopener';a.append(el('small','',x.src||''),el('b','',x.title||x.url));l.append(a)});frag.append(l)}
+}
+function renderExplore(){
+  const feed=$('feed'),frag=document.createDocumentFragment();
+  if(view==='story'){renderStory(frag);feed.replaceChildren(frag);watch();return}
+  exTabsDraw();
+  const q=query.trim().toLowerCase();
+  if(q){
+    const hits=cards.filter(c=>!(marks[c.id]||{}).hide&&textOf(c).includes(q));
+    if(!hits.length){const n=note('No posts on that yet','Opus 5.5 can find 5.'),w=el('div','nfol'),b=el('button','pill','Look into “'+query.trim()+'”');b.type='button';
+      b.onclick=()=>{const t=query.trim();query='';$('exq').value='';view='home';navs();doLook(t)};w.append(b);n.append(w);frag.append(n)}
+    else hits.forEach(c=>frag.append(post(c)));
+    feed.replaceChildren(frag);watch();return;
+  }
+  const E=ex||{},stories=E.stories||[],rising=E.rising||[];
+  const sRow=(x,i)=>trow((i+1)+' · Trending in AI',x.title,[x.count,x.why].filter(Boolean).join(' · '),()=>openStory('s:'+i));
+  const rRow=(x,i)=>trow('Rising',x.title,x.why,()=>openStory('r:'+i));
+  if(exTab==='foryou'){
+    if(stories[0]){const h=el('button','hero');h.type='button';h.append(el('small','','Top story · '+(E.day?dayShort(E.day):'today')),el('h2','',stories[0].title||''),el('p','',stories[0].summary||''));h.onclick=()=>openStory('s:0');frag.append(h)}
+    if(stories.length>1)frag.append(sec('Trending in AI',stories.slice(1,6).map((x,i)=>sRow(x,i+1))));
+    if(rising.length)frag.append(sec('Rising',rising.slice(0,4).map(rRow)));
+    if(E.debate&&E.debate.question)frag.append(debateBox(E.debate));
+    if((E.people||[]).length)frag.append(sec('People to know',E.people.slice(0,3).map(personRow)));
+    if((E.topics||[]).length)frag.append(sec('Topic feeds',E.topics.slice(0,5).map(topicRow)));
+    const xs=exCards();if(xs.length){frag.append(sec('Outside your bubble',[]));xs.forEach(c=>frag.append(post(c)))}
+  }else if(exTab==='trending'){
+    if(stories.length)frag.append(sec('Trending in AI',stories.map(sRow)));
+    if(rising.length)frag.append(sec('Rising',rising.map(rRow)));
+  }else if(exTab==='papers'){if((E.papers||[]).length)frag.append(sec('Hot papers',E.papers.map(x=>trow(x.src||'Paper',x.title,x.plain,()=>openUrl(x.url)))))}
+  else if(exTab==='repos'){if((E.repos||[]).length)frag.append(sec('New repos and models',E.repos.map(x=>badgeRow(x.kind||'Repo',x.note||'',x.name,x.plain,()=>openUrl(x.url)))))}
+  else if(exTab==='people'){if((E.people||[]).length)frag.append(sec('People to know',E.people.map(personRow)))}
+  else if(exTab==='calendar'){if((E.calendar||[]).length)frag.append(sec('This week',E.calendar.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(x=>trow(dayShort(x.date)+(x.where?' · '+x.where:''),x.title,x.plain||'',()=>openUrl(x.url)))))}
+  else if(exTab==='clinic'){if((E.clinic||[]).length)frag.append(sec('Clinic tracker',E.clinic.map(x=>badgeRow(x.kind||'News','',x.title,x.plain,()=>openUrl(x.url)))))}
+  if(!frag.childNodes.length)frag.append(note(ex?'Nothing here today':'Explore fills in tomorrow',ex?'The next morning run fills this in.':'The next morning run builds Trending in AI, stories, papers, repos, people, the week ahead and the clinic tracker.'));
+  feed.replaceChildren(frag);watch();
 }
 
 /* ---------- Reading signals ---------- */
@@ -718,6 +881,13 @@ function dwell(id,dt){
 function render(){
   const feed=$('feed');
   $('compose').classList.toggle('away',view!=='home');
+  const exOn=view==='explore'||view==='story';
+  $('exhead').classList.toggle('on',view==='explore');$('chips').style.display=exOn?'none':'';document.querySelector('.mtop').style.visibility=exOn?'hidden':'';
+  document.querySelector('.mtop').style.height=exOn?'0':'';
+  if(exOn){$('tabs').style.display='none';const pt=$('ptitle');
+    if(view==='story'){pt.style.display='flex';pt.replaceChildren();const bk=el('button','bk');bk.type='button';bk.innerHTML='<svg viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>';bk.setAttribute('aria-label','Back to Explore');bk.onclick=()=>{view='explore';navs();render()};pt.append(bk,document.createTextNode('Story'))}
+    else pt.style.display='none';
+    renderExplore();return}
   if(!loaded&&!cards.length){if(failed)feed.replaceChildren(note('Feed not reachable yet',failed));return}
   if(!marksLoaded)return;
   const key=cards.map(c=>c.id).join('|');
@@ -726,7 +896,8 @@ function render(){
   $('ptitle').style.display=view==='home'?'none':'flex';$('ptitle').textContent=VIEWS[view][0];
   $('tabs').style.display=view==='home'?'flex':'none';
   if(!list.length){
-    feed.replaceChildren(view==='saved'?note('Save posts for later','Tap Save on a post and it lands here.'):cards.length?note('Nothing to see here','Try another topic or clear the search.'):note('The feed is empty','It refills every morning at 6:00 AM.'));
+    if(topic.indexOf('f:')===0){const n=note('Nothing on '+topic.slice(2)+' yet','Opus 5.5 can find 5 posts on it now.'),w=el('div','nfol'),b=el('button','pill','Look into it');b.type='button';b.onclick=()=>doLook(topic.slice(2));w.append(b);n.append(w);feed.replaceChildren(n)}
+    else feed.replaceChildren(view==='saved'?note('Save posts for later','Tap Save on a post and it lands here.'):cards.length?note('Nothing to see here','Try another topic or clear the search.'):note('The feed is empty','It refills every morning at 6:00 AM.'));
   }else{
     const frag=document.createDocumentFragment();
     if(failed)frag.append(note('Showing a saved copy',failed));
@@ -764,12 +935,13 @@ function beacon(){
 }
 function navs(){
   for(const box of [$('nav'),$('bnav')]){box.replaceChildren();
-    for(const k in VIEWS){const b=el('button');b.innerHTML='<svg viewBox="0 0 24 24">'+VIEWS[k][1]+'</svg>';b.append(el('span','',VIEWS[k][0]));b.setAttribute('aria-label',VIEWS[k][0]);if(view===k)b.setAttribute('aria-current','page');
-      b.onclick=()=>{view=k;menuOpen.id=null;navs();render();window.scrollTo(0,0)};box.append(b)}}
+    for(const k in VIEWS){const b=el('button');b.innerHTML='<svg viewBox="0 0 24 24">'+VIEWS[k][1]+'</svg>';b.append(el('span','',VIEWS[k][0]));b.setAttribute('aria-label',VIEWS[k][0]);if(view===k||(view==='story'&&k==='explore'))b.setAttribute('aria-current','page');
+      b.onclick=()=>{if(k!==view&&query){query='';$('q').value='';$('exq').value=''}view=k;menuOpen.id=null;navs();render();window.scrollTo(0,0)};box.append(b)}}
 }
 function chips(){
   const box=$('chips');box.replaceChildren();
   for(const k in TOPICS){const b=el('button','',k==='all'?'All':TOPICS[k][0]);b.setAttribute('aria-pressed',String(topic===k));b.onclick=()=>{topic=k;chips();render()};box.append(b)}
+  for(const [n] of activeFollows()){const b=el('button','fol',n);b.setAttribute('aria-pressed',String(topic==='f:'+n));b.title='Following for 3 days';b.onclick=()=>{topic='f:'+n;chips();render()};box.append(b)}
 }
 
 /* ---------- Wiring ---------- */
@@ -785,12 +957,13 @@ function closeCompose(){$('compose').classList.remove('open');lt.blur()}
 $('lookX').onclick=closeCompose;$('fab').onclick=openCompose;$('lookBtn').onclick=openCompose;
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{mode=b.dataset.order;document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-selected',String(x===b)));render();window.scrollTo(0,0)});
 $('q').addEventListener('input',e=>{query=e.target.value;render()});
+$('exq').addEventListener('input',e=>{query=e.target.value;render()});
 document.addEventListener('click',()=>{if(menuOpen.id){menuOpen.id=null;render()}});
 addEventListener('pagehide',()=>{const now=performance.now();vis.forEach((t,id)=>dwell(id,now-t));vis.clear();beacon()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')beacon();else{flush();if(Date.now()-pulledAt>3e5){loadExtra();pullState()}}});
 navs();chips();
 (async()=>{
-  marks=load('ms-marks',{})||{};threads=load('ms-threads',{})||{};deck=load('ms-deck',{})||{};queue=load('ms-queue',[])||[];
+  marks=load('ms-marks',{})||{};threads=load('ms-threads',{})||{};deck=load('ms-deck',{})||{};queue=load('ms-queue',[])||[];follows=load('ms-follow',{})||{};chips();
   extra=(load('ms-extra',[])||[]).filter(c=>c&&c.id&&Date.now()-(c.lookAt||0)<KEEP_MS);
   marksLoaded=true;
   try{
@@ -802,7 +975,7 @@ navs();chips();
   }catch(e){failed='The feed could not load. Pull down to refresh, or try again in a minute.'}
   merge();
   const keep=new Set(cards.map(c=>c.id));for(const id in marks)if(!keep.has(id)&&!marks[id].save&&Date.now()-new Date(marks[id].at||0)>30*864e5)delete marks[id];
-  render();drawPend();loadExtra();flush();pullState();
+  render();drawPend();loadExtra();flush();pullState();loadExplore();
 })();
 </script>
 </body>
