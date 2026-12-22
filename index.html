@@ -514,13 +514,13 @@ function post(c){
   const n=(threads[c.id]||[]).length;
   const askB=act('exp ask-b','ask',n?String(n):'Ask',thOpen.has(c.id),()=>{if(thOpen.has(c.id))thOpen.delete(c.id);else thOpen.add(c.id);drawThread(c);const i=document.getElementById('ask-'+c.id);if(i)i.focus()},'Ask about this post');
   const exB=act('exp exp-b','exp','Explain',expOpen.has(c.id),()=>{if(expOpen.has(c.id))expOpen.delete(c.id);else{expOpen.add(c.id);mark(c,{explain:true},true);if(!c.deep&&!c.fromTranscript&&!fillWait[c.id])fillNow([c.id])}drawDeck(c)},'Explain this post');
-  const saveB=act('save','save','',m.save,b=>{const v=!(marks[c.id]||{}).save;mark(c,{save:v},true);b.classList.toggle('on',v);b.setAttribute('aria-pressed',String(v))},'Save');
+  const saveB=act('save','save','',m.save,b=>{const v=!(marks[c.id]||{}).save;mark(c,{save:v},true);b.classList.toggle('on',v);b.setAttribute('aria-pressed',String(v));drawNote(c)},'Save');
   g1.append(likeB,askB,exB);g2.append(saveB);
   if(url&&!y){const o=el('a','open');o.href=url;o.target='_blank';o.rel='noopener';o.innerHTML=I.open;o.setAttribute('aria-label','Open the source');o.onclick=()=>mark(c,{open:true},true);g2.append(o)}
   if(expOpen.has(c.id))main.append(deckBox(c));
   acts.append(g1,g2);main.append(acts);
   if(thOpen.has(c.id))main.append(thread(c));
-  if(view==='saved')main.append(noteBox(c));
+  if(view==='saved'||m.save)main.append(noteBox(c));   /* every saved post can take a note, in any tab */
   p.append(menuOpen.id===c.id?menuBox(c):moreBtn(c));
   p.append(av,main);return p;
 }
@@ -560,7 +560,7 @@ function noteBox(c){
 }
 function drawNote(c){
   const p=document.querySelector(sel(c.id));if(!p)return;const old=p.querySelector('.mynote');
-  if(view!=='saved'){if(old)old.remove();return}
+  if(view!=='saved'&&!(marks[c.id]||{}).save){if(old)old.remove();return}
   const n=noteBox(c);if(old)old.replaceWith(n);else p.querySelector('.acts').parentNode.append(n);
 }
 function openNote(c){noteOpen.add(c.id);drawNote(c);const t=document.getElementById('note-'+c.id);if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}}
